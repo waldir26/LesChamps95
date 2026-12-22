@@ -12,15 +12,21 @@ const NAV_LINKS = [
 export function NavbarDesktop() {
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md dark:border-neutral-800/80 dark:bg-neutral-950/85">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        {/* Logo + Nombre */}
-        <Link to="/" className="flex items-center gap-2.5">
+      <div className="mx-auto grid h-20 max-w-6xl grid-cols-3 items-center px-4 sm:px-6 md:flex md:h-16 md:justify-between">
+        {/* Espaciador izquierdo solo en móvil para centrar el logo */}
+        <div className="md:hidden" aria-hidden="true" />
+
+        {/* Logo + Nombre (texto solo en PC) */}
+        <Link
+          to="/"
+          className="flex items-center justify-center gap-2.5 md:justify-start"
+        >
           <img
             src="/logo-leschamps95.jpg"
             alt="LesChamps95"
-            className="h-9 w-9 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+            className="h-14 w-14 rounded-xl border border-neutral-200 object-cover dark:border-neutral-800 md:h-9 md:w-9 md:rounded-lg"
           />
-          <span className="text-base font-black tracking-tight text-neutral-950 dark:text-white">
+          <span className="hidden text-base font-black tracking-tight text-neutral-950 dark:text-white md:inline">
             LesChamps95
           </span>
         </Link>
@@ -46,7 +52,7 @@ export function NavbarDesktop() {
         </nav>
 
         {/* Acción derecha: Tema Claro/Oscuro */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2">
           <ThemeToggle />
         </div>
       </div>
