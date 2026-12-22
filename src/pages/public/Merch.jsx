@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShoppingBag, Tag, MessageCircle } from 'lucide-react'
+import {
+  ShoppingBag,
+  Tag,
+  MessageCircle,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  X,
+  Images,
+} from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+
+const PAGE_SIZE = 8
 
 function normalizeCategory(value) {
   return (value || '').trim().toLowerCase()
@@ -19,6 +30,39 @@ function parseSizes(sizesText) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+function getProductImages(item) {
+  if (!item) return []
+  const urls = []
+
+  if (Array.isArray(item.images)) {
+    item.images.forEach((u) => {
+      if (typeof u === 'string' && u.trim()) urls.push(u.trim())
+    })
+  } else if (typeof item.images === 'string' && item.images.trim()) {
+    try {
+      const parsed = JSON.parse(item.images)
+      if (Array.isArray(parsed)) {
+        parsed.forEach((u) => {
+          if (typeof u === 'string' && u.trim()) urls.push(u.trim())
+        })
+      }
+    } catch {
+      item.images
+        .split(/[\n,]+/)
+        .map((u) => u.trim())
+        .filter(Boolean)
+        .forEach((u) => urls.push(u))
+    }
+  }
+
+  if (typeof item.image_url === 'string' && item.image_url.trim()) {
+    const cover = item.image_url.trim()
+    if (!urls.includes(cover)) urls.unshift(cover)
+  }
+
+  return Array.from(new Set(urls))
 }
 
 function buildWhatsAppUrl(phone, item, selectedSize) {
@@ -44,9 +88,12 @@ export function Merch() {
 
   const [category, setCategory] = useState('all')
   const [onlyInStock, setOnlyInStock] = useState(false)
+  const [page, setPage] = useState(1)
 
   const [selectedItem, setSelectedItem] = useState(null)
   const [selectedSize, setSelectedSize] = useState('')
+  const [activeImageIndex, setActiveImageIndex] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -70,6 +117,25 @@ export function Merch() {
       active = false
     }
   }, [])
+
+  const modalImages = useMemo(() => getProductImages(selectedItem), [selectedItem])
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false)
+      } else if (e.key === 'ArrowLeft' && modalImages.length > 1) {
+        setActiveImageIndex((prev) => (prev - 1 + modalImages.length) % modalImages.length)
+      } else if (e.key === 'ArrowRight' && modalImages.length > 1) {
+        setActiveImageIndex((prev) => (prev + 1) % modalImages.length)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [lightboxOpen, modalImages.length])
 
   const categories = useMemo(() => {
     const map = new Map()
@@ -100,13 +166,61 @@ export function Merch() {
     })
   }, [items, activeCategory, onlyInStock])
 
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+
+  const paginatedItems = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE
+    return filteredItems.slice(start, start + PAGE_SIZE)
+  }, [filteredItems, currentPage])
+
+  const pageNumbers = useMemo(() => {
+    return Array.from({ length: totalPages }, (_, i) => i + 1)
+  }, [totalPages])
+
+  function handleCategoryChange(catId) {
+    setCategory(catId)
+    setPage(1)
+  }
+
+  function handleToggleStock() {
+    setOnlyInStock((prev) => !prev)
+    setPage(1)
+  }
+
+  function handlePageChange(nextPage) {
+    setPage(nextPage)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   function openProduct(item) {
     const sizes = parseSizes(item.sizes)
     setSelectedItem(item)
     setSelectedSize(sizes[0] || '')
+    setActiveImageIndex(0)
+    setLightboxOpen(false)
+  }
+
+  function closeProductModal() {
+    setLightboxOpen(false)
+    setSelectedItem(null)
+    setActiveImageIndex(0)
+  }
+
+  function prevImage() {
+    if (modalImages.length <= 1) return
+    setActiveImageIndex((prev) => (prev - 1 + modalImages.length) % modalImages.length)
+  }
+
+  function nextImage() {
+    if (modalImages.length <= 1) return
+    setActiveImageIndex((prev) => (prev + 1) % modalImages.length)
   }
 
   const modalSizes = selectedItem ? parseSizes(selectedItem.sizes) : []
+  const safeImageIndex =
+    modalImages.length > 0 ? Math.min(activeImageIndex, modalImages.length - 1) : 0
+  const currentImageUrl = modalImages[safeImageIndex] || ''
 
   return (
     <div className="space-y-8 pb-6">
@@ -130,7 +244,7 @@ export function Merch() {
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setCategory(cat.id)}
+                    onClick={() => handleCategoryChange(cat.id)}
                     className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                       activeCategory === cat.id
                         ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
@@ -145,7 +259,7 @@ export function Merch() {
 
             <button
               type="button"
-              onClick={() => setOnlyInStock((prev) => !prev)}
+              onClick={handleToggleStock}
               className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                 onlyInStock
                   ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -174,80 +288,203 @@ export function Merch() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {filteredItems.map((item) => {
-            const available = item.in_stock !== false
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => openProduct(item)}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
-              >
-                <div className="relative aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-                  {item.image_url ? (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-neutral-400">
-                      <ShoppingBag className="h-9 w-9" />
-                    </div>
-                  )}
-
-                  <span
-                    className={`absolute top-2.5 right-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                      available
-                        ? 'bg-emerald-500/95 text-white'
-                        : 'bg-neutral-950/85 text-neutral-200'
-                    }`}
-                  >
-                    {available ? 'Disponible' : 'Agotado'}
-                  </span>
-                </div>
-
-                <div className="flex flex-1 flex-col justify-between p-3.5">
-                  <div>
-                    {item.category && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
-                        <Tag className="h-3 w-3" />
-                        {formatCategoryLabel(item.category)}
-                      </span>
+        <div className="space-y-6">
+          {/* Grid 2x2 en móvil, 4 columnas en PC */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {paginatedItems.map((item) => {
+              const available = item.in_stock !== false
+              const galleryCount = getProductImages(item).length
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openProduct(item)}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+                    {item.image_url || galleryCount > 0 ? (
+                      <img
+                        src={item.image_url || getProductImages(item)[0]}
+                        alt={item.name}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-neutral-400">
+                        <ShoppingBag className="h-9 w-9" />
+                      </div>
                     )}
-                    <h2 className="mt-0.5 truncate text-sm font-bold text-neutral-950 dark:text-white">
-                      {item.name}
-                    </h2>
+
+                    <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                          available
+                            ? 'bg-emerald-500/95 text-white'
+                            : 'bg-neutral-950/85 text-neutral-200'
+                        }`}
+                      >
+                        {available ? 'Disponible' : 'Agotado'}
+                      </span>
+
+                      {galleryCount > 1 && (
+                        <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                          <Images className="h-2.5 w-2.5" />
+                          {galleryCount}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <p className="font-mono-num mt-2 text-sm font-bold text-neutral-950 dark:text-white">
-                    {item.price !== null && item.price !== undefined
-                      ? `$${Number(item.price).toFixed(2)}`
-                      : 'Consultar'}
-                  </p>
-                </div>
+                  <div className="flex flex-1 flex-col justify-between p-3.5">
+                    <div>
+                      {item.category && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
+                          <Tag className="h-3 w-3" />
+                          {formatCategoryLabel(item.category)}
+                        </span>
+                      )}
+                      <h2 className="mt-0.5 truncate text-sm font-bold text-neutral-950 dark:text-white">
+                        {item.name}
+                      </h2>
+                    </div>
+
+                    <p className="font-mono-num mt-2 text-sm font-bold text-neutral-950 dark:text-white">
+                      {item.price !== null && item.price !== undefined
+                        ? `$${Number(item.price).toFixed(2)}`
+                        : 'Consultar'}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Paginación numérica */}
+          {totalPages > 1 && (
+            <nav
+              className="flex flex-wrap items-center justify-center gap-1.5 pt-2"
+              aria-label="Paginación de productos"
+            >
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => handlePageChange(currentPage - 1)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:border-neutral-950 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-white"
+                aria-label="Página anterior"
+              >
+                <ChevronLeft className="h-4 w-4" />
               </button>
-            )
-          })}
+
+              {pageNumbers.map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => handlePageChange(num)}
+                  className={`font-mono-num inline-flex h-9 min-w-9 items-center justify-center rounded-xl px-2.5 text-xs font-bold transition ${
+                    num === currentPage
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                      : 'border border-neutral-200 bg-white text-neutral-700 hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-white'
+                  }`}
+                >
+                  {num}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                disabled={currentPage === totalPages}
+                onClick={() => handlePageChange(currentPage + 1)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:border-neutral-950 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-white"
+                aria-label="Página siguiente"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </nav>
+          )}
         </div>
       )}
 
-      {/* Modal de detalle + compra por WhatsApp */}
+      {/* Modal de detalle + galería + compra por WhatsApp */}
       <Modal
         isOpen={Boolean(selectedItem)}
-        onClose={() => setSelectedItem(null)}
+        onClose={closeProductModal}
         title={selectedItem?.name || 'Detalle del producto'}
       >
         {selectedItem && (
           <div className="space-y-4">
-            {selectedItem.image_url && (
-              <img
-                src={selectedItem.image_url}
-                alt={selectedItem.name}
-                className="aspect-square max-h-80 w-full rounded-xl object-cover bg-neutral-100 dark:bg-neutral-950"
-              />
-            )}
+            {currentImageUrl ? (
+              <div className="space-y-2.5">
+                <div className="group relative aspect-square max-h-80 w-full overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-950">
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    className="h-full w-full cursor-zoom-in"
+                    aria-label="Ver imagen completa"
+                  >
+                    <img
+                      src={currentImageUrl}
+                      alt={`${selectedItem.name} - foto ${safeImageIndex + 1}`}
+                      className="h-full w-full object-contain"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-neutral-950/80 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-neutral-950"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    Ver completa
+                  </button>
+
+                  {modalImages.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={prevImage}
+                        className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-neutral-950/75 p-1.5 text-white backdrop-blur-sm transition hover:bg-neutral-950"
+                        aria-label="Foto anterior"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={nextImage}
+                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-neutral-950/75 p-1.5 text-white backdrop-blur-sm transition hover:bg-neutral-950"
+                        aria-label="Foto siguiente"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                      <span className="font-mono-num absolute top-2.5 left-2.5 rounded-full bg-neutral-950/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                        {safeImageIndex + 1} / {modalImages.length}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {modalImages.length > 1 && (
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                    {modalImages.map((url, idx) => (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => setActiveImageIndex(idx)}
+                        className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                          idx === safeImageIndex
+                            ? 'border-neutral-950 dark:border-white'
+                            : 'border-transparent opacity-60 hover:opacity-100'
+                        }`}
+                      >
+                        <img
+                          src={url}
+                          alt={`${selectedItem.name} miniatura ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
 
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-xl font-bold text-neutral-950 dark:text-white">
@@ -311,6 +548,82 @@ export function Merch() {
           </div>
         )}
       </Modal>
+
+      {/* Lightbox a pantalla completa con todas las fotos */}
+      {lightboxOpen && currentImageUrl && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-between bg-black/95 p-4 text-white backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Galería completa de ${selectedItem?.name || 'producto'}`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-mono-num text-xs font-bold text-neutral-300">
+              {selectedItem?.name} · {safeImageIndex + 1} / {modalImages.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              className="rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20"
+              aria-label="Cerrar visor"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="relative flex flex-1 items-center justify-center overflow-hidden py-4">
+            <img
+              src={currentImageUrl}
+              alt={`${selectedItem?.name} - vista completa ${safeImageIndex + 1}`}
+              className="max-h-full max-w-full object-contain"
+            />
+
+            {modalImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevImage}
+                  className="absolute left-2 rounded-full bg-white/15 p-3 text-white transition hover:bg-white/25"
+                  aria-label="Imagen anterior"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextImage}
+                  className="absolute right-2 rounded-full bg-white/15 p-3 text-white transition hover:bg-white/25"
+                  aria-label="Imagen siguiente"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {modalImages.length > 1 && (
+            <div className="no-scrollbar flex justify-center gap-2 overflow-x-auto pb-1">
+              {modalImages.map((url, idx) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => setActiveImageIndex(idx)}
+                  className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                    idx === safeImageIndex
+                      ? 'border-white'
+                      : 'border-transparent opacity-50 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={url}
+                    alt={`Miniatura ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

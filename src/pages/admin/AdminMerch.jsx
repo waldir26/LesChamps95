@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, ShoppingBag, Tag } from 'lucide-react'
+import { Plus, Pencil, Trash2, ShoppingBag, Tag, Images } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 
@@ -10,7 +10,41 @@ const EMPTY_FORM = {
   sizes: '',
   description: '',
   image_url: '',
+  gallery_text: '',
   in_stock: true,
+}
+
+function getProductImages(item) {
+  if (!item) return []
+  const urls = []
+
+  if (Array.isArray(item.images)) {
+    item.images.forEach((u) => {
+      if (typeof u === 'string' && u.trim()) urls.push(u.trim())
+    })
+  } else if (typeof item.images === 'string' && item.images.trim()) {
+    try {
+      const parsed = JSON.parse(item.images)
+      if (Array.isArray(parsed)) {
+        parsed.forEach((u) => {
+          if (typeof u === 'string' && u.trim()) urls.push(u.trim())
+        })
+      }
+    } catch {
+      item.images
+        .split(/[\n,]+/)
+        .map((u) => u.trim())
+        .filter(Boolean)
+        .forEach((u) => urls.push(u))
+    }
+  }
+
+  if (typeof item.image_url === 'string' && item.image_url.trim()) {
+    const cover = item.image_url.trim()
+    if (!urls.includes(cover)) urls.unshift(cover)
+  }
+
+  return Array.from(new Set(urls))
 }
 
 export function AdminMerch() {
@@ -73,6 +107,7 @@ export function AdminMerch() {
   }
 
   function openEdit(item) {
+    const existingGallery = getProductImages(item)
     setEditingId(item.id)
     setForm({
       name: item.name || '',
@@ -80,7 +115,8 @@ export function AdminMerch() {
       price: item.price !== null && item.price !== undefined ? String(item.price) : '',
       sizes: item.sizes || '',
       description: item.description || '',
-      image_url: item.image_url || '',
+      image_url: item.image_url || existingGallery[0] || '',
+      gallery_text: existingGallery.join('\n'),
       in_stock: item.in_stock !== false,
     })
     setIsFormOpen(true)
@@ -97,13 +133,23 @@ export function AdminMerch() {
     setSaving(true)
     setError('')
 
+    const rawUrls = [
+      form.image_url.trim(),
+      ...(form.gallery_text || '')
+        .split(/[\n,]+/)
+        .map((u) => u.trim()),
+    ].filter(Boolean)
+
+    const galleryUrls = Array.from(new Set(rawUrls))
+
     const payload = {
       name: form.name.trim(),
       category: form.category.trim() || 'camiseta',
       price: form.price !== '' ? Number(form.price) : null,
       sizes: form.sizes.trim() || null,
       description: form.description.trim() || null,
-      image_url: form.image_url.trim() || null,
+      image_url: galleryUrls[0] || null,
+      images: galleryUrls.length > 0 ? galleryUrls : null,
       in_stock: form.in_stock,
     }
 
@@ -182,77 +228,91 @@ export function AdminMerch() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
-            >
-              <div className="space-y-3">
-                {item.image_url ? (
-                  <img
-                    src={item.image_url}
-                    alt={item.name}
-                    className="h-40 w-full rounded-xl object-cover"
-                  />
-                ) : (
-                  <div className="flex h-40 w-full items-center justify-center rounded-xl bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
-                    <ShoppingBag className="h-8 w-8" />
-                  </div>
-                )}
+          {items.map((item) => {
+            const gallery = getProductImages(item)
+            const cover = gallery[0] || item.image_url
 
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                      <Tag className="h-3 w-3" />
-                      {item.category || 'Merch'}
-                    </span>
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+              >
+                <div className="space-y-3">
+                  <div className="relative">
+                    {cover ? (
+                      <img
+                        src={cover}
+                        alt={item.name}
+                        className="h-40 w-full rounded-xl object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-40 w-full items-center justify-center rounded-xl bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
+                        <ShoppingBag className="h-8 w-8" />
+                      </div>
+                    )}
 
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                        item.in_stock !== false
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                      }`}
-                    >
-                      {item.in_stock !== false ? 'Disponible' : 'Agotado'}
-                    </span>
+                    {gallery.length > 1 && (
+                      <span className="font-mono-num absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-neutral-950/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                        <Images className="h-3 w-3" />
+                        {gallery.length}
+                      </span>
+                    )}
                   </div>
 
-                  <h2 className="truncate text-base font-bold text-neutral-950 dark:text-white">
-                    {item.name}
-                  </h2>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                        <Tag className="h-3 w-3" />
+                        {item.category || 'Merch'}
+                      </span>
 
-                  <div className="mt-1 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-                    <span className="font-mono-num font-bold text-neutral-950 dark:text-white">
-                      {item.price !== null && item.price !== undefined
-                        ? `$${Number(item.price).toFixed(2)}`
-                        : 'Precio por definir'}
-                    </span>
-                    {item.sizes && <span>Tallas: {item.sizes}</span>}
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                          item.in_stock !== false
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                        }`}
+                      >
+                        {item.in_stock !== false ? 'Disponible' : 'Agotado'}
+                      </span>
+                    </div>
+
+                    <h2 className="truncate text-base font-bold text-neutral-950 dark:text-white">
+                      {item.name}
+                    </h2>
+
+                    <div className="mt-1 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+                      <span className="font-mono-num font-bold text-neutral-950 dark:text-white">
+                        {item.price !== null && item.price !== undefined
+                          ? `$${Number(item.price).toFixed(2)}`
+                          : 'Precio por definir'}
+                      </span>
+                      {item.sizes && <span>Tallas: {item.sizes}</span>}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-                <button
-                  type="button"
-                  onClick={() => openEdit(item)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(item)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Eliminar
-                </button>
+                <div className="mt-4 flex items-center justify-end gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(item)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(item)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Eliminar
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -339,13 +399,26 @@ export function AdminMerch() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              URL de imagen
+              URL de imagen principal (portada)
             </label>
             <input
               type="url"
               value={form.image_url}
               onChange={(e) => setForm({ ...form, image_url: e.target.value })}
               placeholder="https://..."
+              className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              Galería de imágenes (una URL por línea o separadas por coma)
+            </label>
+            <textarea
+              rows={3}
+              value={form.gallery_text}
+              onChange={(e) => setForm({ ...form, gallery_text: e.target.value })}
+              placeholder={'https://.../frente.jpg\nhttps://.../espalda.jpg'}
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
             />
           </div>
