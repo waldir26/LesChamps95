@@ -1,12 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { Home, Users, Disc3, Calendar, ShoppingBag } from 'lucide-react'
+import { Home, Calendar, ShoppingBag, Disc3, Users } from 'lucide-react'
 
 const MOBILE_TABS = [
   { to: '/', label: 'Inicio', icon: Home, end: true },
-  { to: '/crew', label: 'Crew', icon: Users },
-  { to: '/musica', label: 'Música', icon: Disc3 },
   { to: '/eventos', label: 'Eventos', icon: Calendar },
   { to: '/merch', label: 'Merch', icon: ShoppingBag },
+  { to: '/musica', label: 'Música', icon: Disc3 },
+  { to: '/crew', label: 'Crew', icon: Users },
 ]
 
 export function BottomNavMobile() {

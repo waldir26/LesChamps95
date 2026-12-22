@@ -3,10 +3,10 @@ import { ThemeToggle } from '../common/ThemeToggle'
 
 const NAV_LINKS = [
   { to: '/', label: 'Inicio', end: true },
-  { to: '/crew', label: 'Crew' },
-  { to: '/musica', label: 'Música' },
   { to: '/eventos', label: 'Eventos' },
   { to: '/merch', label: 'Merch' },
+  { to: '/musica', label: 'Música' },
+  { to: '/crew', label: 'Crew' },
 ]
 
 export function NavbarDesktop() {
