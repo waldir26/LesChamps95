@@ -4,6 +4,7 @@ import { PublicLayout } from './layouts/PublicLayout'
 import { AdminLayout } from './layouts/AdminLayout'
 import { Home } from './pages/public/Home'
 import { Events } from './pages/public/Events'
+import { Merch } from './pages/public/Merch'
 import { Login } from './pages/admin/Login'
 import { Dashboard } from './pages/admin/Dashboard'
 import { AdminCrew } from './pages/admin/AdminCrew'
@@ -35,15 +36,7 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/eventos" element={<Events />} />
-          <Route
-            path="/merch"
-            element={
-              <Placeholder
-                title="Merch"
-                subtitle="Catálogo con galería de fotos y compra por WhatsApp."
-              />
-            }
-          />
+          <Route path="/merch" element={<Merch />} />
           <Route
             path="/musica"
             element={
