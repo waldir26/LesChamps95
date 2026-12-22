@@ -3,14 +3,15 @@ import { ShoppingBag, Tag, MessageCircle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 
-const CATEGORIES = [
-  { id: 'all', label: 'Todos' },
-  { id: 'camiseta', label: 'Camisetas' },
-  { id: 'hoodie', label: 'Hoodies' },
-  { id: 'gorra', label: 'Gorras' },
-  { id: 'accesorio', label: 'Accesorios' },
-  { id: 'otro', label: 'Otros' },
-]
+function normalizeCategory(value) {
+  return (value || '').trim().toLowerCase()
+}
+
+function formatCategoryLabel(value) {
+  const clean = (value || '').trim()
+  if (!clean) return 'General'
+  return clean.charAt(0).toUpperCase() + clean.slice(1)
+}
 
 function parseSizes(sizesText) {
   if (!sizesText) return []
@@ -70,13 +71,34 @@ export function Merch() {
     }
   }, [])
 
+  const categories = useMemo(() => {
+    const map = new Map()
+    items.forEach((item) => {
+      const key = normalizeCategory(item.category)
+      if (!key) return
+      if (!map.has(key)) {
+        map.set(key, formatCategoryLabel(item.category))
+      }
+    })
+    return [
+      { id: 'all', label: 'Todos' },
+      ...Array.from(map.entries()).map(([id, label]) => ({ id, label })),
+    ]
+  }, [items])
+
+  const activeCategory = useMemo(() => {
+    if (category === 'all') return 'all'
+    return categories.some((c) => c.id === category) ? category : 'all'
+  }, [categories, category])
+
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      const matchesCat = category === 'all' || item.category === category
+      const matchesCat =
+        activeCategory === 'all' || normalizeCategory(item.category) === activeCategory
       const matchesStock = !onlyInStock || item.in_stock !== false
       return matchesCat && matchesStock
     })
-  }, [items, category, onlyInStock])
+  }, [items, activeCategory, onlyInStock])
 
   function openProduct(item) {
     const sizes = parseSizes(item.sizes)
@@ -99,37 +121,41 @@ export function Merch() {
           </p>
         </div>
 
-        {/* Filtros */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setCategory(cat.id)}
-                className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  category === cat.id
-                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
-                    : 'border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
+        {/* Filtros dinámicos según lo creado en el panel admin */}
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {categories.length > 1 && (
+              <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.id)}
+                    className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                      activeCategory === cat.id
+                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                        : 'border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-          <button
-            type="button"
-            onClick={() => setOnlyInStock((prev) => !prev)}
-            className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-              onlyInStock
-                ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
-            }`}
-          >
-            Solo disponibles
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setOnlyInStock((prev) => !prev)}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                onlyInStock
+                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
+              }`}
+            >
+              Solo disponibles
+            </button>
+          </div>
+        )}
       </section>
 
       {error && (
@@ -184,10 +210,12 @@ export function Merch() {
 
                 <div className="flex flex-1 flex-col justify-between p-3.5">
                   <div>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
-                      <Tag className="h-3 w-3" />
-                      {item.category || 'Merch'}
-                    </span>
+                    {item.category && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-neutral-400">
+                        <Tag className="h-3 w-3" />
+                        {formatCategoryLabel(item.category)}
+                      </span>
+                    )}
                     <h2 className="mt-0.5 truncate text-sm font-bold text-neutral-950 dark:text-white">
                       {item.name}
                     </h2>
