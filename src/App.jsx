@@ -3,6 +3,7 @@ import { ScrollToTop } from './components/common/ScrollToTop'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AdminLayout } from './layouts/AdminLayout'
 import { Login } from './pages/admin/Login'
+import { Dashboard } from './pages/admin/Dashboard'
 
 function Placeholder({ title, subtitle }) {
   return (
@@ -77,15 +78,7 @@ export default function App() {
 
         {/* Rutas privadas del Panel Admin */}
         <Route path="/admin" element={<AdminLayout />}>
-          <Route
-            index
-            element={
-              <Placeholder
-                title="Resumen Admin"
-                subtitle="Vista general del contenido de LesChamps95."
-              />
-            }
-          />
+          <Route index element={<Dashboard />} />
           <Route
             path="crew"
             element={<Placeholder title="Gestionar Crew" subtitle="CRUD de integrantes." />}
