@@ -31,10 +31,10 @@ export default function App() {
         </Route>
 
         {/* Login de Admin (fuera del layout privado) */}
-        <Route path="/admin/login" element={<Login />} />
+        <Route path="/lc95-panel/login" element={<Login />} />
 
         {/* Rutas privadas del Panel Admin */}
-        <Route path="/admin" element={<AdminLayout />}>
+        <Route path="/lc95-panel" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="crew" element={<AdminCrew />} />
           <Route path="eventos" element={<AdminEvents />} />
@@ -43,7 +43,7 @@ export default function App() {
           <Route path="configuracion" element={<AdminSettings />} />
         </Route>
 
-        {/* Cualquier otra ruta redirige a Inicio */}
+        {/* Cualquier otra ruta (incluyendo /admin) redirige a Inicio */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

@@ -13,12 +13,12 @@ import { useAuth } from '../hooks/useAuth'
 import { ThemeToggle } from '../components/common/ThemeToggle'
 
 const ADMIN_LINKS = [
-  { to: '/admin', label: 'Resumen', icon: LayoutDashboard, end: true },
-  { to: '/admin/crew', label: 'Crew', icon: Users },
-  { to: '/admin/eventos', label: 'Eventos', icon: Calendar },
-  { to: '/admin/musica', label: 'Música', icon: Disc3 },
-  { to: '/admin/merch', label: 'Merch', icon: ShoppingBag },
-  { to: '/admin/configuracion', label: 'Ajustes', icon: Settings },
+  { to: '/lc95-panel', label: 'Resumen', icon: LayoutDashboard, end: true },
+  { to: '/lc95-panel/crew', label: 'Crew', icon: Users },
+  { to: '/lc95-panel/eventos', label: 'Eventos', icon: Calendar },
+  { to: '/lc95-panel/musica', label: 'Música', icon: Disc3 },
+  { to: '/lc95-panel/merch', label: 'Merch', icon: ShoppingBag },
+  { to: '/lc95-panel/configuracion', label: 'Ajustes', icon: Settings },
 ]
 
 export function AdminLayout() {
@@ -35,7 +35,7 @@ export function AdminLayout() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />
+    return <Navigate to="/lc95-panel/login" replace />
   }
 
   return (

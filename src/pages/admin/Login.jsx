@@ -14,7 +14,7 @@ export function Login() {
   const [submitting, setSubmitting] = useState(false)
 
   if (!authLoading && isAuthenticated) {
-    return <Navigate to="/admin" replace />
+    return <Navigate to="/lc95-panel" replace />
   }
 
   const handleSubmit = async (e) => {
@@ -31,7 +31,7 @@ export function Login() {
       return
     }
 
-    navigate('/admin', { replace: true })
+    navigate('/lc95-panel', { replace: true })
   }
 
   return (
