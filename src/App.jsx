@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { ScrollToTop } from './components/common/ScrollToTop'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AdminLayout } from './layouts/AdminLayout'
+import { Login } from './pages/admin/Login'
 
 function Placeholder({ title, subtitle }) {
   return (
@@ -72,17 +73,7 @@ export default function App() {
         </Route>
 
         {/* Login de Admin (fuera del layout privado) */}
-        <Route
-          path="/admin/login"
-          element={
-            <div className="flex min-h-screen items-center justify-center p-4">
-              <Placeholder
-                title="Admin Login"
-                subtitle="Próximo paso: formulario de acceso con Supabase Auth."
-              />
-            </div>
-          }
-        />
+        <Route path="/admin/login" element={<Login />} />
 
         {/* Rutas privadas del Panel Admin */}
         <Route path="/admin" element={<AdminLayout />}>
