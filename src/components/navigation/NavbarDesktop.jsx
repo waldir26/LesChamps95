@@ -21,10 +21,17 @@ export function NavbarDesktop() {
           to="/"
           className="flex items-center justify-center gap-2.5 md:justify-start"
         >
+          {/* Logo oscuro (modo claro) */}
           <img
-            src="/logo-leschamps95.jpg"
+            src="/logo-oscuro.png"
             alt="LesChamps95"
-            className="h-14 w-14 rounded-xl border border-neutral-200 object-cover dark:border-neutral-800 md:h-9 md:w-9 md:rounded-lg"
+            className="h-14 w-14 rounded-xl border border-neutral-200 object-cover dark:hidden md:h-9 md:w-9 md:rounded-lg"
+          />
+          {/* Logo blanco (modo oscuro) */}
+          <img
+            src="/logo-blanco.png"
+            alt="LesChamps95"
+            className="hidden h-14 w-14 rounded-xl border border-neutral-800 object-cover dark:block md:h-9 md:w-9 md:rounded-lg"
           />
           <span className="hidden text-base font-black tracking-tight text-neutral-950 dark:text-white md:inline">
             LesChamps95
