@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Users, Camera, Disc3, Play, ExternalLink } from 'lucide-react'
+import { Users, ExternalLink } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+import { InstagramIcon, SpotifyIcon, YoutubeIcon } from '../../components/common/BrandIcons'
 
 function normalizeUrl(value, type) {
   if (!value || typeof value !== 'string') return null
@@ -133,9 +134,9 @@ export function Crew() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Instagram de ${member.name}`}
-                        className="rounded-lg border border-neutral-200 p-2 text-neutral-700 transition hover:border-neutral-950 hover:text-neutral-950 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-white dark:hover:text-white"
+                        className="rounded-lg border border-neutral-200 p-2 text-pink-600 transition hover:border-pink-600 hover:bg-pink-50 dark:border-neutral-700 dark:text-pink-400 dark:hover:border-pink-400 dark:hover:bg-pink-950/40"
                       >
-                        <Camera className="h-3.5 w-3.5" />
+                        <InstagramIcon className="h-4 w-4" />
                       </a>
                     )}
                     {sp && (
@@ -144,9 +145,9 @@ export function Crew() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Spotify de ${member.name}`}
-                        className="rounded-lg border border-neutral-200 p-2 text-neutral-700 transition hover:border-emerald-600 hover:text-emerald-600 dark:border-neutral-700 dark:text-neutral-300"
+                        className="rounded-lg border border-neutral-200 p-2 text-emerald-600 transition hover:border-emerald-600 hover:bg-emerald-50 dark:border-neutral-700 dark:text-emerald-400 dark:hover:border-emerald-400 dark:hover:bg-emerald-950/40"
                       >
-                        <Disc3 className="h-3.5 w-3.5" />
+                        <SpotifyIcon className="h-4 w-4" />
                       </a>
                     )}
                     {yt && (
@@ -155,9 +156,9 @@ export function Crew() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`YouTube de ${member.name}`}
-                        className="rounded-lg border border-neutral-200 p-2 text-neutral-700 transition hover:border-red-600 hover:text-red-600 dark:border-neutral-700 dark:text-neutral-300"
+                        className="rounded-lg border border-neutral-200 p-2 text-red-600 transition hover:border-red-600 hover:bg-red-50 dark:border-neutral-700 dark:text-red-400 dark:hover:border-red-400 dark:hover:bg-red-950/40"
                       >
-                        <Play className="h-3.5 w-3.5" />
+                        <YoutubeIcon className="h-4 w-4" />
                       </a>
                     )}
                   </div>
@@ -180,7 +181,7 @@ export function Crew() {
               <img
                 src={selectedMember.photo_url}
                 alt={selectedMember.name}
-                className="aspect-square max-h-80 w-full rounded-xl object-cover bg-neutral-100 dark:bg-neutral-950"
+                className="aspect-square max-h-80 w-full rounded-xl bg-neutral-100 object-cover dark:bg-neutral-950"
               />
             )}
 
@@ -204,6 +205,7 @@ export function Crew() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-950 px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 dark:bg-white dark:text-neutral-950"
                 >
+                  <InstagramIcon className="h-3.5 w-3.5" />
                   Instagram
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -215,6 +217,7 @@ export function Crew() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
                 >
+                  <SpotifyIcon className="h-3.5 w-3.5" />
                   Spotify
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -226,6 +229,7 @@ export function Crew() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-800 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
+                  <YoutubeIcon className="h-3.5 w-3.5" />
                   YouTube
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
