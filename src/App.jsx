@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { ScrollToTop } from './components/common/ScrollToTop'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AdminLayout } from './layouts/AdminLayout'
+import { Home } from './pages/public/Home'
 import { Login } from './pages/admin/Login'
 import { Dashboard } from './pages/admin/Dashboard'
 import { AdminCrew } from './pages/admin/AdminCrew'
@@ -31,15 +32,7 @@ export default function App() {
       <Routes>
         {/* Rutas públicas */}
         <Route element={<PublicLayout />}>
-          <Route
-            path="/"
-            element={
-              <Placeholder
-                title="LesChamps95"
-                subtitle="Inicio en construcción — próximo lanzamiento, countdown y destacados."
-              />
-            }
-          />
+          <Route path="/" element={<Home />} />
           <Route
             path="/eventos"
             element={
