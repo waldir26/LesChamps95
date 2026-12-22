@@ -48,6 +48,21 @@ function getProductImages(item) {
   return Array.from(new Set(urls))
 }
 
+function normalizeSizesForInput(sizes) {
+  if (Array.isArray(sizes)) {
+    return sizes.map((s) => String(s).trim()).filter(Boolean).join(', ')
+  }
+  return typeof sizes === 'string' ? sizes : ''
+}
+
+function serializeSizes(sizesInput) {
+  const list = String(sizesInput || '')
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return list.length > 0 ? list.join(', ') : null
+}
+
 export function AdminMerch() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -70,7 +85,7 @@ export function AdminMerch() {
       .order('created_at', { ascending: false })
 
     if (fetchError) {
-      setError('No se pudo cargar el catálogo de merch.')
+      setError(`No se pudo cargar el catálogo de merch: ${fetchError.message}`)
     } else {
       setError('')
       setItems(data || [])
@@ -88,7 +103,7 @@ export function AdminMerch() {
       .then(({ data, error: fetchError }) => {
         if (!active) return
         if (fetchError) {
-          setError('No se pudo cargar el catálogo de merch.')
+          setError(`No se pudo cargar el catálogo de merch: ${fetchError.message}`)
         } else {
           setError('')
           setItems(data || [])
@@ -117,7 +132,7 @@ export function AdminMerch() {
       name: item.name || '',
       category: item.category || 'camiseta',
       price: item.price !== null && item.price !== undefined ? String(item.price) : '',
-      sizes: item.sizes || '',
+      sizes: normalizeSizesForInput(item.sizes),
       description: item.description || '',
       image_url: cover,
       images: extraImages,
@@ -137,18 +152,21 @@ export function AdminMerch() {
     setSaving(true)
     setError('')
 
-    const rawUrls = [form.image_url.trim(), ...(form.images || [])].filter(Boolean)
+    const rawUrls = [(form.image_url || '').trim(), ...(form.images || [])]
+      .map((u) => (typeof u === 'string' ? u.trim() : ''))
+      .filter(Boolean)
     const galleryUrls = Array.from(new Set(rawUrls))
+    const parsedPrice = form.price !== '' ? Number(form.price) : null
 
     const payload = {
       name: form.name.trim(),
-      category: form.category.trim() || 'camiseta',
-      price: form.price !== '' ? Number(form.price) : null,
-      sizes: form.sizes.trim() || null,
-      description: form.description.trim() || null,
+      category: (form.category || 'camiseta').trim(),
+      price: parsedPrice !== null && !Number.isNaN(parsedPrice) ? parsedPrice : null,
+      sizes: serializeSizes(form.sizes),
+      description: (form.description || '').trim() || null,
       image_url: galleryUrls[0] || null,
-      images: galleryUrls.length > 0 ? galleryUrls : null,
-      in_stock: form.in_stock,
+      images: galleryUrls.length > 0 ? galleryUrls : [],
+      in_stock: Boolean(form.in_stock),
     }
 
     const { error: saveError } = editingId
@@ -229,6 +247,7 @@ export function AdminMerch() {
           {items.map((item) => {
             const gallery = getProductImages(item)
             const cover = gallery[0] || item.image_url
+            const sizesLabel = normalizeSizesForInput(item.sizes)
 
             return (
               <div
@@ -285,7 +304,7 @@ export function AdminMerch() {
                           ? `$${Number(item.price).toFixed(2)}`
                           : 'Precio por definir'}
                       </span>
-                      {item.sizes && <span>Tallas: {item.sizes}</span>}
+                      {sizesLabel && <span>Tallas: {sizesLabel}</span>}
                     </div>
                   </div>
                 </div>

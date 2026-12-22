@@ -1,34 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Calendar, Disc3, ShoppingBag, Users, Sparkles } from 'lucide-react'
+import { ArrowRight, Calendar, Disc3, ShoppingBag, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 
-function useCountdown(targetDate) {
-  const [now, setNow] = useState(() => Date.now())
-
-  useEffect(() => {
-    if (!targetDate) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [targetDate])
-
-  return useMemo(() => {
-    if (!targetDate) return null
-    const end = new Date(`${targetDate}T00:00:00`).getTime()
-    const diff = end - now
-    if (Number.isNaN(end) || diff <= 0) return null
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24))
-    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
-    const minutes = Math.floor((diff / (1000 * 60)) % 60)
-    const seconds = Math.floor((diff / 1000) % 60)
-
-    return { days, hours, minutes, seconds }
-  }, [targetDate, now])
-}
+const DEFAULT_HERO_IMAGE = '/logo-leschamps95.jpg'
 
 export function Home() {
-  const [upcomingRelease, setUpcomingRelease] = useState(null)
   const [featuredEvents, setFeaturedEvents] = useState([])
   const [merchItems, setMerchItems] = useState([])
   const [crew, setCrew] = useState([])
@@ -39,13 +16,6 @@ export function Home() {
     let active = true
 
     Promise.all([
-      supabase
-        .from('releases')
-        .select('*')
-        .order('is_upcoming', { ascending: false })
-        .order('release_date', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
       supabase
         .from('events')
         .select('*')
@@ -63,9 +33,8 @@ export function Home() {
         .order('created_at', { ascending: true })
         .limit(6),
       supabase.from('site_settings').select('*').limit(1).maybeSingle(),
-    ]).then(([relRes, evRes, merchRes, crewRes, setRes]) => {
+    ]).then(([evRes, merchRes, crewRes, setRes]) => {
       if (!active) return
-      setUpcomingRelease(relRes.data || null)
       setFeaturedEvents(evRes.data || [])
       setMerchItems(merchRes.data || [])
       setCrew(crewRes.data || [])
@@ -78,55 +47,39 @@ export function Home() {
     }
   }, [])
 
-  const countdown = useCountdown(
-    upcomingRelease?.is_upcoming ? upcomingRelease.release_date : null
-  )
+  const crewName = settings?.crew_name || 'Les Champs 95'
+  const heroImage =
+    settings?.hero_image_url ||
+    settings?.hero_url ||
+    settings?.banner_url ||
+    DEFAULT_HERO_IMAGE
+  const tagline =
+    settings?.tagline ||
+    'Colectivo de hip-hop / rap de El Salvador: sonido crudo, eventos en vivo, lanzamientos y merch oficial.'
 
   return (
     <div className="space-y-10 pb-6">
-      {/* Hero / Próximo Lanzamiento */}
+      {/* Hero del Colectivo */}
       <section className="relative overflow-hidden rounded-3xl border border-neutral-200 bg-neutral-950 text-white dark:border-neutral-800">
-        <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-12 md:items-center">
-          <div className="space-y-4 md:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
-              <Sparkles className="h-3.5 w-3.5" />
-              {upcomingRelease?.is_upcoming ? 'Próximo estreno' : 'LesChamps95'}
-            </div>
+        <img
+          src={heroImage}
+          alt={`${crewName} — colectivo de hip-hop / rap de El Salvador`}
+          className="h-[420px] w-full object-cover object-center sm:h-[500px]"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/20"
+        />
 
-            <h1 className="font-display text-3xl font-black tracking-tight sm:text-5xl">
-              {upcomingRelease?.title || settings?.crew_name || 'LesChamps95'}
-            </h1>
+        <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10">
+          <div className="max-w-2xl space-y-4">
+            <h1 className="sr-only">{crewName}</h1>
 
-            <p className="max-w-xl text-sm text-neutral-300 sm:text-base">
-              {upcomingRelease?.description ||
-                settings?.tagline ||
-                'Colectivo underground: sonido crudo, eventos en vivo, lanzamientos y merch oficial.'}
+            <p className="max-w-xl text-sm leading-relaxed text-neutral-100 sm:text-base">
+              {tagline}
             </p>
 
-            {countdown && (
-              <div className="grid max-w-sm grid-cols-4 gap-2 pt-1">
-                {[
-                  ['Días', countdown.days],
-                  ['Hrs', countdown.hours],
-                  ['Min', countdown.minutes],
-                  ['Seg', countdown.seconds],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-2xl border border-white/15 bg-white/5 px-3 py-2 text-center"
-                  >
-                    <p className="font-mono-num text-xl font-bold sm:text-2xl">
-                      {String(value).padStart(2, '0')}
-                    </p>
-                    <p className="text-[10px] uppercase tracking-wider text-neutral-400">
-                      {label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-1">
               <Link
                 to="/musica"
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 transition hover:bg-neutral-200"
@@ -136,33 +89,12 @@ export function Home() {
               </Link>
               <Link
                 to="/eventos"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-neutral-950/60 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/15"
               >
                 Ver eventos
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
-          </div>
-
-          <div className="md:col-span-5">
-            {upcomingRelease?.cover_url ? (
-              <img
-                src={upcomingRelease.cover_url}
-                alt={upcomingRelease.title}
-                className="aspect-square w-full rounded-2xl border border-white/10 object-cover"
-              />
-            ) : (
-              <div className="flex aspect-square w-full flex-col items-center justify-center rounded-2xl border border-white/10 bg-neutral-900 p-6 text-center">
-                <img
-                  src="/logo-leschamps95.jpg"
-                  alt="LesChamps95"
-                  className="mb-3 h-24 w-24 rounded-2xl object-cover"
-                />
-                <span className="font-display text-sm font-bold text-neutral-300">
-                  {loading ? 'Cargando...' : 'Edición Oficial'}
-                </span>
-              </div>
-            )}
           </div>
         </div>
       </section>
@@ -191,34 +123,45 @@ export function Home() {
           </p>
         ) : (
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible">
-            {featuredEvents.map((ev) => (
-              <Link
-                key={ev.id}
-                to="/eventos"
-                className="w-72 shrink-0 overflow-hidden rounded-2xl border border-neutral-200 bg-white transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white md:w-auto"
-              >
-                {ev.flyer_url ? (
-                  <img
-                    src={ev.flyer_url}
-                    alt={ev.title}
-                    className="h-40 w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-40 w-full items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
-                    <Calendar className="h-8 w-8" />
+            {featuredEvents.map((ev) => {
+              const eventType = ev.type || ev.event_type || 'propio'
+              const eventDate = ev.date || ev.event_date || ''
+              return (
+                <Link
+                  key={ev.id}
+                  to="/eventos"
+                  className="group flex w-72 shrink-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white md:w-auto"
+                >
+                  {ev.flyer_url ? (
+                    <div className="bg-neutral-950">
+                      <img
+                        src={ev.flyer_url}
+                        alt={ev.title}
+                        className="block h-auto w-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-40 w-full items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
+                      <Calendar className="h-8 w-8" />
+                    </div>
+                  )}
+                  <div className="flex flex-1 flex-col p-4">
+                    <span className="w-fit rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase dark:bg-neutral-800">
+                      {eventType === 'invitado' ? 'Invitado' : 'Propio'}
+                    </span>
+                    <h3 className="mt-2 truncate text-base font-bold">{ev.title}</h3>
+                    <p className="font-mono-num mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                      {eventDate ? String(eventDate).slice(0, 10) : 'Fecha por confirmar'}{' '}
+                      {ev.location ? `· ${ev.location}` : ''}
+                    </p>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-bold text-neutral-950 dark:text-white">
+                      Ver más información
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                    </span>
                   </div>
-                )}
-                <div className="p-4">
-                  <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase dark:bg-neutral-800">
-                    {ev.type === 'invitado' ? 'Invitado' : 'Propio'}
-                  </span>
-                  <h3 className="mt-2 truncate text-base font-bold">{ev.title}</h3>
-                  <p className="font-mono-num mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                    {ev.date || 'Fecha por confirmar'} {ev.location ? `· ${ev.location}` : ''}
-                  </p>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              )
+            })}
           </div>
         )}
       </section>

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Save, CheckCircle2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { ImageUploadField } from '../../components/admin/ImageUploadField'
 
 const EMPTY_FORM = {
   crew_name: 'LesChamps95',
   tagline: '',
   bio: '',
+  hero_image_url: '',
   whatsapp: '',
   instagram: '',
   spotify: '',
@@ -37,13 +39,15 @@ export function AdminSettings() {
       .then(({ data, error: fetchError }) => {
         if (!active) return
         if (fetchError) {
-          setError('No se pudieron cargar los ajustes. Verifica que exista la tabla site_settings.')
+          setError(`No se pudieron cargar los ajustes: ${fetchError.message}`)
         } else if (data) {
           setSettingsId(data.id)
           setForm({
             crew_name: data.crew_name || 'LesChamps95',
             tagline: data.tagline || '',
             bio: data.bio || '',
+            hero_image_url:
+              data.hero_image_url || data.hero_url || data.banner_url || '',
             whatsapp: data.whatsapp || '',
             instagram: data.instagram || '',
             spotify: data.spotify || '',
@@ -69,6 +73,7 @@ export function AdminSettings() {
       crew_name: form.crew_name.trim() || 'LesChamps95',
       tagline: form.tagline.trim() || null,
       bio: form.bio.trim() || null,
+      hero_image_url: form.hero_image_url.trim() || null,
       whatsapp: form.whatsapp.trim() || null,
       instagram: cleanMediaValue(form.instagram),
       spotify: cleanMediaValue(form.spotify),
@@ -76,9 +81,35 @@ export function AdminSettings() {
       email: form.email.trim() || null,
     }
 
-    const query = settingsId
-      ? supabase.from('site_settings').update(payload).eq('id', settingsId).select().single()
-      : supabase.from('site_settings').insert([payload]).select().single()
+    let targetId = settingsId
+
+    if (!targetId) {
+      const { data: existing, error: lookupError } = await supabase
+        .from('site_settings')
+        .select('id')
+        .limit(1)
+        .maybeSingle()
+
+      if (lookupError) {
+        setSaving(false)
+        setError(lookupError.message || 'Error al verificar los ajustes existentes.')
+        return
+      }
+      targetId = existing?.id ?? null
+    }
+
+    const query = targetId
+      ? supabase
+          .from('site_settings')
+          .update(payload)
+          .eq('id', targetId)
+          .select()
+          .single()
+      : supabase
+          .from('site_settings')
+          .insert([payload])
+          .select()
+          .single()
 
     const { data, error: saveError } = await query
 
@@ -103,7 +134,7 @@ export function AdminSettings() {
           Ajustes
         </h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          Información general, redes sociales y WhatsApp para pedidos de merch.
+          Información general, foto del colectivo, redes sociales y WhatsApp para pedidos de merch.
         </p>
       </div>
 
@@ -150,11 +181,18 @@ export function AdminSettings() {
                 type="text"
                 value={form.tagline}
                 onChange={(e) => setForm({ ...form, tagline: e.target.value })}
-                placeholder="Ej. Underground desde El Salvador"
+                placeholder="Ej. Colectivo de hip-hop / rap desde El Salvador"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>
           </div>
+
+          <ImageUploadField
+            label="Foto del colectivo (Hero de Inicio)"
+            folder="settings"
+            value={form.hero_image_url}
+            onChange={(url) => setForm({ ...form, hero_image_url: url })}
+          />
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
