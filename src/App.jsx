@@ -3,6 +3,7 @@ import { ScrollToTop } from './components/common/ScrollToTop'
 import { PublicLayout } from './layouts/PublicLayout'
 import { AdminLayout } from './layouts/AdminLayout'
 import { Home } from './pages/public/Home'
+import { Events } from './pages/public/Events'
 import { Login } from './pages/admin/Login'
 import { Dashboard } from './pages/admin/Dashboard'
 import { AdminCrew } from './pages/admin/AdminCrew'
@@ -33,15 +34,7 @@ export default function App() {
         {/* Rutas públicas */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
-          <Route
-            path="/eventos"
-            element={
-              <Placeholder
-                title="Eventos & Trayectoria"
-                subtitle="Calendario, eventos propios/invitados y eventos destacados."
-              />
-            }
-          />
+          <Route path="/eventos" element={<Events />} />
           <Route
             path="/merch"
             element={
