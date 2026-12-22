@@ -6,7 +6,7 @@ const NAV_LINKS = [
   { to: '/eventos', label: 'Eventos' },
   { to: '/merch', label: 'Merch' },
   { to: '/musica', label: 'Música' },
-  { to: '/crew', label: 'Crew' },
+  { to: '/crew', label: '95' },
 ]
 
 export function NavbarDesktop() {

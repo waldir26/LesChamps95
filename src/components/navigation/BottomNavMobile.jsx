@@ -6,7 +6,7 @@ const MOBILE_TABS = [
   { to: '/eventos', label: 'Eventos', icon: Calendar },
   { to: '/merch', label: 'Merch', icon: ShoppingBag },
   { to: '/musica', label: 'Música', icon: Disc3 },
-  { to: '/crew', label: 'Crew', icon: Users },
+  { to: '/crew', label: '95', icon: Users },
 ]
 
 export function BottomNavMobile() {
