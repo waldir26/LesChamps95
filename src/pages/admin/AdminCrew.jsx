@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, User } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
@@ -27,8 +27,7 @@ export function AdminCrew() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
-  async function fetchMembers() {
-    setLoading(true)
+  const fetchMembers = useCallback(async () => {
     const { data, error: fetchError } = await supabase
       .from('artists')
       .select('*')
@@ -41,10 +40,29 @@ export function AdminCrew() {
       setMembers(data || [])
     }
     setLoading(false)
-  }
+  }, [])
 
   useEffect(() => {
-    fetchMembers()
+    let active = true
+
+    supabase
+      .from('artists')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .then(({ data, error: fetchError }) => {
+        if (!active) return
+        if (fetchError) {
+          setError('No se pudo cargar la lista de integrantes.')
+        } else {
+          setError('')
+          setMembers(data || [])
+        }
+        setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
   }, [])
 
   function openCreate() {
@@ -98,7 +116,7 @@ export function AdminCrew() {
     }
 
     closeForm()
-    fetchMembers()
+    await fetchMembers()
   }
 
   async function confirmDelete() {
@@ -117,7 +135,7 @@ export function AdminCrew() {
     }
 
     setDeleteTarget(null)
-    fetchMembers()
+    await fetchMembers()
   }
 
   return (
