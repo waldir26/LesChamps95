@@ -4,6 +4,8 @@ import { PublicLayout } from './layouts/PublicLayout'
 import { AdminLayout } from './layouts/AdminLayout'
 import { Login } from './pages/admin/Login'
 import { Dashboard } from './pages/admin/Dashboard'
+import { AdminCrew } from './pages/admin/AdminCrew'
+import { AdminEvents } from './pages/admin/AdminEvents'
 
 function Placeholder({ title, subtitle }) {
   return (
@@ -79,14 +81,8 @@ export default function App() {
         {/* Rutas privadas del Panel Admin */}
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
-          <Route
-            path="crew"
-            element={<Placeholder title="Gestionar Crew" subtitle="CRUD de integrantes." />}
-          />
-          <Route
-            path="eventos"
-            element={<Placeholder title="Gestionar Eventos" subtitle="CRUD de eventos y destacados." />}
-          />
+          <Route path="crew" element={<AdminCrew />} />
+          <Route path="eventos" element={<AdminEvents />} />
           <Route
             path="musica"
             element={<Placeholder title="Gestionar Música" subtitle="CRUD de lanzamientos." />}
