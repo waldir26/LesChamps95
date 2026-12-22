@@ -7,6 +7,7 @@ import { Dashboard } from './pages/admin/Dashboard'
 import { AdminCrew } from './pages/admin/AdminCrew'
 import { AdminEvents } from './pages/admin/AdminEvents'
 import { AdminMerch } from './pages/admin/AdminMerch'
+import { AdminMusic } from './pages/admin/AdminMusic'
 
 function Placeholder({ title, subtitle }) {
   return (
@@ -85,10 +86,7 @@ export default function App() {
           <Route path="crew" element={<AdminCrew />} />
           <Route path="eventos" element={<AdminEvents />} />
           <Route path="merch" element={<AdminMerch />} />
-          <Route
-            path="musica"
-            element={<Placeholder title="Gestionar Música" subtitle="CRUD de lanzamientos." />}
-          />
+          <Route path="musica" element={<AdminMusic />} />
           <Route
             path="configuracion"
             element={<Placeholder title="Ajustes" subtitle="Datos generales de la crew." />}
