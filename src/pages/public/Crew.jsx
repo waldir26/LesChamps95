@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Users, Instagram, Disc3, Youtube, ExternalLink } from 'lucide-react'
+import { Users, Camera, Disc3, Play, ExternalLink } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 
@@ -135,7 +135,7 @@ export function Crew() {
                         aria-label={`Instagram de ${member.name}`}
                         className="rounded-lg border border-neutral-200 p-2 text-neutral-700 transition hover:border-neutral-950 hover:text-neutral-950 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-white dark:hover:text-white"
                       >
-                        <Instagram className="h-3.5 w-3.5" />
+                        <Camera className="h-3.5 w-3.5" />
                       </a>
                     )}
                     {sp && (
@@ -157,7 +157,7 @@ export function Crew() {
                         aria-label={`YouTube de ${member.name}`}
                         className="rounded-lg border border-neutral-200 p-2 text-neutral-700 transition hover:border-red-600 hover:text-red-600 dark:border-neutral-700 dark:text-neutral-300"
                       >
-                        <Youtube className="h-3.5 w-3.5" />
+                        <Play className="h-3.5 w-3.5" />
                       </a>
                     )}
                   </div>
