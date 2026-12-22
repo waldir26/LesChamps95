@@ -16,26 +16,22 @@ export function NavbarDesktop() {
         {/* Espaciador izquierdo solo en móvil para centrar el logo */}
         <div className="md:hidden" aria-hidden="true" />
 
-        {/* Logo + Nombre (texto solo en PC) */}
+        {/* Solo logo (sin cuadro, sin borde, sin texto) */}
         <Link
           to="/"
-          className="flex items-center justify-center gap-2.5 md:justify-start"
+          aria-label="LesChamps95 - Inicio"
+          className="flex items-center justify-center md:ml-2 md:justify-start"
         >
-          {/* Logo oscuro (modo claro) */}
           <img
             src="/logo-oscuro.png"
             alt="LesChamps95"
-            className="h-14 w-14 rounded-xl border border-neutral-200 object-cover dark:hidden md:h-9 md:w-9 md:rounded-lg"
+            className="h-16 w-auto scale-150 object-contain dark:hidden md:h-14 md:scale-125"
           />
-          {/* Logo blanco (modo oscuro) */}
           <img
             src="/logo-blanco.png"
             alt="LesChamps95"
-            className="hidden h-14 w-14 rounded-xl border border-neutral-800 object-cover dark:block md:h-9 md:w-9 md:rounded-lg"
+            className="hidden h-16 w-auto scale-150 object-contain dark:block md:h-14 md:scale-125"
           />
-          <span className="hidden text-base font-black tracking-tight text-neutral-950 dark:text-white md:inline">
-            LesChamps95
-          </span>
         </Link>
 
         {/* Navegación solo visible en PC/Tablet grande */}

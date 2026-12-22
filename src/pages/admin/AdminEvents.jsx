@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, Calendar, MapPin, Star } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+import { ImageUploadField } from '../../components/admin/ImageUploadField'
 
 const EMPTY_FORM = {
   title: '',
@@ -332,18 +333,12 @@ export function AdminEvents() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              URL del flyer
-            </label>
-            <input
-              type="url"
-              value={form.flyer_url}
-              onChange={(e) => setForm({ ...form, flyer_url: e.target.value })}
-              placeholder="https://..."
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-            />
-          </div>
+          <ImageUploadField
+            label="Flyer / imagen del evento"
+            folder="events"
+            value={form.flyer_url}
+            onChange={(url) => setForm({ ...form, flyer_url: url })}
+          />
 
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-200 px-3.5 py-2.5 dark:border-neutral-800">
             <input

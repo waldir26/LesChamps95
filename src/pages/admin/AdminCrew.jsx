@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, User } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+import { ImageUploadField } from '../../components/admin/ImageUploadField'
 
 const EMPTY_FORM = {
   name: '',
@@ -284,18 +285,12 @@ export function AdminCrew() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              URL de foto
-            </label>
-            <input
-              type="url"
-              value={form.photo_url}
-              onChange={(e) => setForm({ ...form, photo_url: e.target.value })}
-              placeholder="https://..."
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-            />
-          </div>
+          <ImageUploadField
+            label="Foto del integrante"
+            folder="crew"
+            value={form.photo_url}
+            onChange={(url) => setForm({ ...form, photo_url: url })}
+          />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>

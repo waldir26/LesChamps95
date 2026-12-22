@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, ShoppingBag, Tag, Images } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+import { ImageUploadField } from '../../components/admin/ImageUploadField'
 
 const EMPTY_FORM = {
   name: '',
@@ -10,7 +11,7 @@ const EMPTY_FORM = {
   sizes: '',
   description: '',
   image_url: '',
-  gallery_text: '',
+  images: [],
   in_stock: true,
 }
 
@@ -108,6 +109,9 @@ export function AdminMerch() {
 
   function openEdit(item) {
     const existingGallery = getProductImages(item)
+    const cover = item.image_url || existingGallery[0] || ''
+    const extraImages = existingGallery.filter((u) => u !== cover)
+
     setEditingId(item.id)
     setForm({
       name: item.name || '',
@@ -115,8 +119,8 @@ export function AdminMerch() {
       price: item.price !== null && item.price !== undefined ? String(item.price) : '',
       sizes: item.sizes || '',
       description: item.description || '',
-      image_url: item.image_url || existingGallery[0] || '',
-      gallery_text: existingGallery.join('\n'),
+      image_url: cover,
+      images: extraImages,
       in_stock: item.in_stock !== false,
     })
     setIsFormOpen(true)
@@ -133,13 +137,7 @@ export function AdminMerch() {
     setSaving(true)
     setError('')
 
-    const rawUrls = [
-      form.image_url.trim(),
-      ...(form.gallery_text || '')
-        .split(/[\n,]+/)
-        .map((u) => u.trim()),
-    ].filter(Boolean)
-
+    const rawUrls = [form.image_url.trim(), ...(form.images || [])].filter(Boolean)
     const galleryUrls = Array.from(new Set(rawUrls))
 
     const payload = {
@@ -397,31 +395,20 @@ export function AdminMerch() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              URL de imagen principal (portada)
-            </label>
-            <input
-              type="url"
-              value={form.image_url}
-              onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-              placeholder="https://..."
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-            />
-          </div>
+          <ImageUploadField
+            label="Imagen principal (portada)"
+            folder="merch"
+            value={form.image_url}
+            onChange={(url) => setForm({ ...form, image_url: url })}
+          />
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Galería de imágenes (una URL por línea o separadas por coma)
-            </label>
-            <textarea
-              rows={3}
-              value={form.gallery_text}
-              onChange={(e) => setForm({ ...form, gallery_text: e.target.value })}
-              placeholder={'https://.../frente.jpg\nhttps://.../espalda.jpg'}
-              className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-            />
-          </div>
+          <ImageUploadField
+            label="Galería adicional (opcional)"
+            folder="merch"
+            multiple
+            values={form.images}
+            onChangeMultiple={(imgs) => setForm({ ...form, images: imgs })}
+          />
 
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-200 px-3.5 py-2.5 dark:border-neutral-800">
             <input
