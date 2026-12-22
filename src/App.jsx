@@ -6,11 +6,12 @@ import { Login } from './pages/admin/Login'
 import { Dashboard } from './pages/admin/Dashboard'
 import { AdminCrew } from './pages/admin/AdminCrew'
 import { AdminEvents } from './pages/admin/AdminEvents'
+import { AdminMerch } from './pages/admin/AdminMerch'
 
 function Placeholder({ title, subtitle }) {
   return (
     <section className="rounded-2xl border border-neutral-200 bg-neutral-50 p-6 dark:border-neutral-800 dark:bg-neutral-900">
-      <h1 className="text-2xl font-black tracking-tight text-neutral-950 dark:text-white">
+      <h1 className="font-display text-2xl font-black tracking-tight text-neutral-950 dark:text-white">
         {title}
       </h1>
       <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
@@ -38,24 +39,6 @@ export default function App() {
             }
           />
           <Route
-            path="/crew"
-            element={
-              <Placeholder
-                title="La Crew"
-                subtitle="Integrantes, bios y redes sociales."
-              />
-            }
-          />
-          <Route
-            path="/musica"
-            element={
-              <Placeholder
-                title="Música & Lanzamientos"
-                subtitle="Próximos estrenos, countdown y playlist oficial."
-              />
-            }
-          />
-          <Route
             path="/eventos"
             element={
               <Placeholder
@@ -73,6 +56,24 @@ export default function App() {
               />
             }
           />
+          <Route
+            path="/musica"
+            element={
+              <Placeholder
+                title="Música & Lanzamientos"
+                subtitle="Próximos estrenos, countdown y playlist oficial."
+              />
+            }
+          />
+          <Route
+            path="/crew"
+            element={
+              <Placeholder
+                title="La Crew"
+                subtitle="Integrantes, bios y redes sociales."
+              />
+            }
+          />
         </Route>
 
         {/* Login de Admin (fuera del layout privado) */}
@@ -83,13 +84,10 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="crew" element={<AdminCrew />} />
           <Route path="eventos" element={<AdminEvents />} />
+          <Route path="merch" element={<AdminMerch />} />
           <Route
             path="musica"
             element={<Placeholder title="Gestionar Música" subtitle="CRUD de lanzamientos." />}
-          />
-          <Route
-            path="merch"
-            element={<Placeholder title="Gestionar Merch" subtitle="CRUD de productos." />}
           />
           <Route
             path="configuracion"
