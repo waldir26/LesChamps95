@@ -6,6 +6,7 @@ import { Home } from './pages/public/Home'
 import { Events } from './pages/public/Events'
 import { Merch } from './pages/public/Merch'
 import { Music } from './pages/public/Music'
+import { Crew } from './pages/public/Crew'
 import { Login } from './pages/admin/Login'
 import { Dashboard } from './pages/admin/Dashboard'
 import { AdminCrew } from './pages/admin/AdminCrew'
@@ -13,19 +14,6 @@ import { AdminEvents } from './pages/admin/AdminEvents'
 import { AdminMerch } from './pages/admin/AdminMerch'
 import { AdminMusic } from './pages/admin/AdminMusic'
 import { AdminSettings } from './pages/admin/AdminSettings'
-
-function Placeholder({ title, subtitle }) {
-  return (
-    <section className="rounded-2xl border border-neutral-200 bg-neutral-50 p-6 dark:border-neutral-800 dark:bg-neutral-900">
-      <h1 className="font-display text-2xl font-black tracking-tight text-neutral-950 dark:text-white">
-        {title}
-      </h1>
-      <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-        {subtitle}
-      </p>
-    </section>
-  )
-}
 
 export default function App() {
   return (
@@ -39,15 +27,7 @@ export default function App() {
           <Route path="/eventos" element={<Events />} />
           <Route path="/merch" element={<Merch />} />
           <Route path="/musica" element={<Music />} />
-          <Route
-            path="/crew"
-            element={
-              <Placeholder
-                title="La Crew"
-                subtitle="Integrantes, bios y redes sociales."
-              />
-            }
-          />
+          <Route path="/crew" element={<Crew />} />
         </Route>
 
         {/* Login de Admin (fuera del layout privado) */}
