@@ -13,6 +13,11 @@ const EMPTY_FORM = {
   spotify: '',
 }
 
+function cleanMediaValue(value) {
+  const trimmed = (value || '').trim()
+  return trimmed || null
+}
+
 export function AdminCrew() {
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -93,6 +98,11 @@ export function AdminCrew() {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (!form.name.trim()) {
+      setError('El nombre artístico es obligatorio.')
+      return
+    }
+
     setSaving(true)
     setError('')
 
@@ -101,8 +111,8 @@ export function AdminCrew() {
       role: form.role.trim() || null,
       bio: form.bio.trim() || null,
       photo_url: form.photo_url.trim() || null,
-      instagram: form.instagram.trim() || null,
-      spotify: form.spotify.trim() || null,
+      instagram: cleanMediaValue(form.instagram),
+      spotify: cleanMediaValue(form.spotify),
     }
 
     const { error: saveError } = editingId
@@ -244,7 +254,7 @@ export function AdminCrew() {
         onClose={closeForm}
         title={editingId ? 'Editar integrante' : 'Nuevo integrante'}
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
               Nombre artístico *
@@ -253,6 +263,7 @@ export function AdminCrew() {
               type="text"
               required
               value={form.name}
+              onInvalid={(e) => e.preventDefault()}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Ej. WalDealer"
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
@@ -295,11 +306,12 @@ export function AdminCrew() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Instagram (URL)
+                Instagram (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.instagram}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 placeholder="https://instagram.com/..."
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
@@ -308,13 +320,14 @@ export function AdminCrew() {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Spotify (URL)
+                Spotify (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.spotify}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, spotify: e.target.value })}
-                placeholder="https://open.spotify.com/..."
+                placeholder="https://open.spotify.com/... o <iframe ...>"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>

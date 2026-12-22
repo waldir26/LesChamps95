@@ -1,7 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Disc3, Calendar, ExternalLink, ListMusic, Sparkles, User } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+
+function parseDateOnly(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return null
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (match) {
+    const [, y, m, d] = match
+    const date = new Date(Number(y), Number(m) - 1, Number(d))
+    return Number.isNaN(date.getTime()) ? null : date
+  }
+  const fallback = new Date(dateStr)
+  return Number.isNaN(fallback.getTime()) ? null : fallback
+}
 
 function useCountdown(targetDate) {
   const [now, setNow] = useState(() => Date.now())
@@ -14,9 +26,11 @@ function useCountdown(targetDate) {
 
   return useMemo(() => {
     if (!targetDate) return null
-    const end = new Date(`${targetDate}T00:00:00`).getTime()
+    const parsed = parseDateOnly(targetDate)
+    if (!parsed) return null
+    const end = parsed.getTime()
     const diff = end - now
-    if (Number.isNaN(end) || diff <= 0) return null
+    if (diff <= 0) return null
 
     const days = Math.floor(diff / (1000 * 60 * 60 * 24))
     const hours = Math.floor((diff / (1000 * 60 * 60)) % 24)
@@ -27,21 +41,74 @@ function useCountdown(targetDate) {
   }, [targetDate, now])
 }
 
-function getSpotifyEmbedUrl(url) {
-  if (!url || !url.includes('open.spotify.com')) return null
-  try {
-    const parsed = new URL(url)
-    const cleanPath = parsed.pathname.replace(/^\/embed/, '')
-    return `https://open.spotify.com/embed${cleanPath}?utm_source=generator&theme=0`
-  } catch {
-    return null
+function parseIframeAttributes(input) {
+  if (!input || typeof input !== 'string') return null
+  const trimmed = input.trim()
+  if (!/<iframe/i.test(trimmed)) return null
+
+  const srcMatch = trimmed.match(/\ssrc=["']([^"']+)["']/i)
+  if (!srcMatch) return null
+
+  const heightMatch = trimmed.match(/\sheight=["']?(\d+)["']?/i)
+  const allowMatch = trimmed.match(/\sallow=["']([^"']+)["']/i)
+
+  return {
+    src: srcMatch[1].trim(),
+    height: heightMatch ? Number(heightMatch[1]) : 352,
+    allow:
+      allowMatch?.[1] ||
+      'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture',
   }
 }
 
-function getYouTubeEmbedUrl(url) {
-  if (!url) return null
+function extractInputValue(input) {
+  if (!input || typeof input !== 'string') return null
+  const trimmed = input.trim()
+  if (!trimmed) return null
+
+  const iframeAttrs = parseIframeAttributes(trimmed)
+  return iframeAttrs ? iframeAttrs.src : trimmed
+}
+
+function getSpotifyEmbedUrl(input) {
+  const raw = extractInputValue(input)
+  if (!raw || !raw.includes('open.spotify.com')) return null
   try {
-    const parsed = new URL(url)
+    const parsed = new URL(raw)
+    if (parsed.pathname.includes('/embed/')) return raw
+    const normalizedPath = parsed.pathname
+      .replace(/^\/intl-[a-z]{2}(-[a-z]{2})?\//i, '/')
+      .replace(/\/+$/, '')
+    const match = normalizedPath.match(
+      /^\/(playlist|album|track|episode|show|artist)\/([a-zA-Z0-9]+)$/
+    )
+    if (!match) return raw
+    const [, kind, id] = match
+    const si = parsed.searchParams.get('si')
+    const siParam = si ? `&si=${encodeURIComponent(si)}` : ''
+    return `https://open.spotify.com/embed/${kind}/${id}?utm_source=generator&theme=0${siParam}`
+  } catch {
+    return raw
+  }
+}
+
+function getSpotifySectionHeading(embedUrl, youtubeUrl) {
+  if (embedUrl) {
+    if (embedUrl.includes('/embed/playlist/')) return 'Playlist'
+    if (embedUrl.includes('/embed/album/')) return 'Álbum'
+    if (embedUrl.includes('/embed/track/')) return 'Track'
+    if (embedUrl.includes('/embed/artist/')) return 'Top tracks'
+    return 'Spotify'
+  }
+  if (youtubeUrl) return 'YouTube'
+  return 'Catálogo'
+}
+
+function getYouTubeEmbedUrl(input) {
+  const raw = extractInputValue(input)
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
     if (parsed.hostname.includes('youtu.be')) {
       const id = parsed.pathname.replace('/', '')
       return id ? `https://www.youtube.com/embed/${id}` : null
@@ -53,6 +120,9 @@ function getYouTubeEmbedUrl(url) {
     const videoId = parsed.searchParams.get('v')
     if (videoId) {
       return `https://www.youtube.com/embed/${videoId}`
+    }
+    if (parsed.pathname.startsWith('/embed/')) {
+      return raw
     }
     return null
   } catch {
@@ -72,13 +142,154 @@ function formatTypeLabel(value) {
 
 function formatDate(dateStr) {
   if (!dateStr) return 'Fecha por confirmar'
-  const parsed = new Date(`${dateStr}T00:00:00`)
-  if (Number.isNaN(parsed.getTime())) return dateStr
+  const parsed = parseDateOnly(dateStr)
+  if (!parsed) return dateStr
   return parsed.toLocaleDateString('es-SV', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   })
+}
+
+function getReleaseGallery(release) {
+  if (!release) return []
+  const items = []
+
+  if (release.cover_url) {
+    items.push({ label: 'Portada', url: release.cover_url })
+  }
+
+  const backCandidate =
+    release.back_cover_url ||
+    release.back_url ||
+    release.rear_cover_url ||
+    release.cover_back_url ||
+    null
+
+  if (backCandidate && backCandidate !== release.cover_url) {
+    items.push({ label: 'Trasera', url: backCandidate })
+  }
+
+  const extraArrays = [release.gallery_urls, release.images]
+  extraArrays.forEach((arr) => {
+    if (!Array.isArray(arr)) return
+    arr.forEach((url, idx) => {
+      if (typeof url !== 'string' || !url.trim()) return
+      const clean = url.trim()
+      if (items.some((i) => i.url === clean)) return
+      items.push({ label: `Foto ${idx + 1}`, url: clean })
+    })
+  })
+
+  return items
+}
+
+function SpotifyArtistFrame({ src, height, allow }) {
+  const DESIGN_WIDTH = 520
+  const wrapRef = useRef(null)
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  )
+  const [scale, setScale] = useState(1)
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 640)
+    }
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
+
+  useEffect(() => {
+    if (!isMobile) {
+      setScale(1)
+      return
+    }
+    const el = wrapRef.current
+    if (!el) return
+
+    const update = () => {
+      const w = el.clientWidth
+      if (w > 0) {
+        setScale(Math.min(1, w / DESIGN_WIDTH))
+      }
+    }
+
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    window.addEventListener('resize', update)
+
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', update)
+    }
+  }, [isMobile])
+
+  if (!isMobile) {
+    return (
+      <div className="w-full">
+        <iframe
+          key={src}
+          data-testid="embed-iframe"
+          title="Spotify"
+          src={src}
+          width="100%"
+          height={height}
+          frameBorder="0"
+          allowFullScreen
+          allow={
+            allow ||
+            'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+          }
+          loading="lazy"
+          style={{
+            width: '100%',
+            height: `${height}px`,
+            border: 0,
+            borderRadius: '12px',
+            display: 'block',
+          }}
+        />
+      </div>
+    )
+  }
+
+  const scaledHeight = height * scale
+
+  return (
+    <div
+      ref={wrapRef}
+      className="w-full overflow-hidden rounded-xl"
+      style={{ height: `${scaledHeight}px` }}
+    >
+      <iframe
+        key={src}
+        data-testid="embed-iframe"
+        title="Spotify"
+        src={src}
+        width={DESIGN_WIDTH}
+        height={height}
+        frameBorder="0"
+        allowFullScreen
+        allow={
+          allow ||
+          'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+        }
+        loading="lazy"
+        style={{
+          width: `${DESIGN_WIDTH}px`,
+          height: `${height}px`,
+          border: 0,
+          borderRadius: '12px',
+          display: 'block',
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+        }}
+      />
+    </div>
+  )
 }
 
 export function Music() {
@@ -91,6 +302,7 @@ export function Music() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [activePlaylistId, setActivePlaylistId] = useState('crew')
   const [selectedRelease, setSelectedRelease] = useState(null)
+  const [activeGalleryIdx, setActiveGalleryIdx] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -121,29 +333,32 @@ export function Music() {
     }
   }, [])
 
-  // Próximo estreno (o el más reciente)
-  const featuredRelease = releases[0] || null
+  const featuredRelease = useMemo(
+    () => releases.find((r) => r.is_upcoming) || releases[0] || null,
+    [releases]
+  )
   const countdown = useCountdown(
     featuredRelease?.is_upcoming ? featuredRelease.release_date : null
   )
 
-  // Pestañas de playlists: Crew + solo artistas que tengan link de Spotify o YouTube
   const playlistTabs = useMemo(() => {
     const tabs = []
 
-    if (settings?.spotify || settings?.youtube) {
+    const crewPlaylist = settings?.playlist_url || settings?.spotify || null
+    const crewYoutube = settings?.youtube_playlist_url || settings?.youtube || null
+    if (crewPlaylist || crewYoutube) {
       tabs.push({
         id: 'crew',
         label: settings?.crew_name || 'LesChamps95',
         isCrew: true,
-        spotify: settings?.spotify || null,
-        youtube: settings?.youtube || null,
+        spotify: crewPlaylist,
+        youtube: crewYoutube,
       })
     }
 
     artists.forEach((artist) => {
-      const spotify = artist.spotify_url || artist.spotify || null
-      const youtube = artist.youtube_url || artist.youtube || null
+      const spotify = artist.playlist_url || artist.spotify_url || artist.spotify || null
+      const youtube = artist.youtube_playlist_url || artist.youtube_url || artist.youtube || null
       if (!spotify && !youtube) return
       tabs.push({
         id: `artist-${artist.id}`,
@@ -163,10 +378,17 @@ export function Music() {
     return playlistTabs.find((t) => t.id === activePlaylistId) || playlistTabs[0]
   }, [playlistTabs, activePlaylistId])
 
-  const currentSpotifyEmbed = getSpotifyEmbedUrl(currentTab?.spotify)
+  const currentIframeAttrs = parseIframeAttributes(currentTab?.spotify)
+  const currentSpotifyEmbed =
+    currentIframeAttrs?.src || getSpotifyEmbedUrl(currentTab?.spotify)
   const currentYouTubeEmbed = getYouTubeEmbedUrl(currentTab?.youtube)
+  const currentYouTubeExternalUrl = extractInputValue(currentTab?.youtube)
+  const currentSpotifyHeight = currentIframeAttrs?.height || 352
+  const sectionHeading = getSpotifySectionHeading(
+    currentSpotifyEmbed,
+    currentYouTubeEmbed
+  )
 
-  // Filtros dinámicos de lanzamientos
   const releaseTypes = useMemo(() => {
     const map = new Map()
     releases.forEach((r) => {
@@ -190,18 +412,28 @@ export function Music() {
     return releases.filter((r) => normalizeType(r.type) === activeTypeFilter)
   }, [releases, activeTypeFilter])
 
-  const modalSpotifyEmbed = getSpotifyEmbedUrl(selectedRelease?.spotify_url)
-  const modalYouTubeEmbed = getYouTubeEmbedUrl(selectedRelease?.youtube_url)
+  const modalGallery = useMemo(
+    () => getReleaseGallery(selectedRelease),
+    [selectedRelease]
+  )
+  const activeGalleryItem = modalGallery[activeGalleryIdx] || modalGallery[0] || null
+
+  const modalSpotifyExternalUrl = extractInputValue(selectedRelease?.spotify_url)
+  const modalYouTubeExternalUrl = extractInputValue(selectedRelease?.youtube_url)
+
+  function openReleaseModal(release) {
+    setSelectedRelease(release)
+    setActiveGalleryIdx(0)
+  }
 
   return (
-    <div className="space-y-10 pb-6">
-      {/* Encabezado */}
+    <div className="w-full space-y-10 pb-6">
       <section>
         <h1 className="font-display text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl dark:text-white">
-          Música &amp; Playlists
+          Música &amp; Catálogo
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
-          Lanzamientos oficiales y playlists de la crew y cada integrante.
+          Lanzamientos oficiales y selección de la crew y cada integrante.
         </p>
       </section>
 
@@ -211,7 +443,6 @@ export function Music() {
         </p>
       )}
 
-      {/* Próximo estreno / Countdown */}
       {featuredRelease && (
         <section className="overflow-hidden rounded-3xl border border-neutral-200 bg-neutral-950 text-white dark:border-neutral-800">
           <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-12 md:items-center">
@@ -238,7 +469,7 @@ export function Music() {
                 </p>
               )}
 
-              {countdown && (
+              {featuredRelease.is_upcoming && countdown && (
                 <div className="grid max-w-sm grid-cols-4 gap-2 pt-1">
                   {[
                     ['Días', countdown.days],
@@ -264,7 +495,7 @@ export function Music() {
               <div className="flex flex-wrap gap-2.5 pt-1">
                 {featuredRelease.spotify_url && (
                   <a
-                    href={featuredRelease.spotify_url}
+                    href={extractInputValue(featuredRelease.spotify_url) || featuredRelease.spotify_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-neutral-950 transition hover:bg-emerald-400"
@@ -275,7 +506,7 @@ export function Music() {
                 )}
                 {featuredRelease.youtube_url && (
                   <a
-                    href={featuredRelease.youtube_url}
+                    href={extractInputValue(featuredRelease.youtube_url) || featuredRelease.youtube_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
@@ -304,12 +535,11 @@ export function Music() {
         </section>
       )}
 
-      {/* Playlists por pestañas (Crew + Artistas con enlace) */}
       {playlistTabs.length > 0 && currentTab && (
-        <section className="space-y-4">
+        <section className="w-full space-y-4">
           <div className="flex items-center gap-2">
             <ListMusic className="h-5 w-5" />
-            <h2 className="font-display text-xl font-black sm:text-2xl">Playlists</h2>
+            <h2 className="font-display text-xl font-black sm:text-2xl">{sectionHeading}</h2>
           </div>
 
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
@@ -340,49 +570,42 @@ export function Music() {
             ))}
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="w-full space-y-3">
             {currentSpotifyEmbed ? (
-              <iframe
-                title={`Spotify - ${currentTab.label}`}
+              <SpotifyArtistFrame
                 src={currentSpotifyEmbed}
-                width="100%"
-                height="352"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                className="rounded-xl border-0"
+                height={currentSpotifyHeight}
+                allow={currentIframeAttrs?.allow}
               />
             ) : currentYouTubeEmbed ? (
-              <div className="aspect-video w-full overflow-hidden rounded-xl">
-                <iframe
-                  title={`YouTube - ${currentTab.label}`}
-                  src={currentYouTubeEmbed}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  loading="lazy"
-                  className="h-full w-full border-0"
-                />
-              </div>
+              <iframe
+                key={currentYouTubeEmbed}
+                title={`YouTube - ${currentTab.label}`}
+                src={currentYouTubeEmbed}
+                width="100%"
+                height="315"
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                style={{
+                  width: '100%',
+                  aspectRatio: '16 / 9',
+                  height: 'auto',
+                  border: 0,
+                  borderRadius: '12px',
+                  display: 'block',
+                }}
+              />
             ) : (
               <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                Abre la playlist directamente en la plataforma:
+                El enlace guardado no permite reproductor incrustado; ábrelo directamente:
               </p>
             )}
 
-            <div className="flex flex-wrap gap-2">
-              {currentTab.spotify && (
+            {currentYouTubeExternalUrl && (
+              <div className="flex flex-wrap gap-2">
                 <a
-                  href={currentTab.spotify}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
-                >
-                  Abrir en Spotify
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-              {currentTab.youtube && (
-                <a
-                  href={currentTab.youtube}
+                  href={currentYouTubeExternalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-bold text-neutral-800 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -390,13 +613,12 @@ export function Music() {
                   Abrir en YouTube
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      {/* Catálogo de lanzamientos */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -439,7 +661,7 @@ export function Music() {
               <button
                 key={release.id}
                 type="button"
-                onClick={() => setSelectedRelease(release)}
+                onClick={() => openReleaseModal(release)}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
               >
                 <div className="relative aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
@@ -480,7 +702,6 @@ export function Music() {
         )}
       </section>
 
-      {/* Modal de detalle del lanzamiento */}
       <Modal
         isOpen={Boolean(selectedRelease)}
         onClose={() => setSelectedRelease(null)}
@@ -488,35 +709,44 @@ export function Music() {
       >
         {selectedRelease && (
           <div className="space-y-4">
-            {modalSpotifyEmbed ? (
-              <iframe
-                title={`Spotify - ${selectedRelease.title}`}
-                src={modalSpotifyEmbed}
-                width="100%"
-                height="152"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                className="rounded-xl border-0"
-              />
-            ) : modalYouTubeEmbed ? (
-              <div className="aspect-video w-full overflow-hidden rounded-xl">
-                <iframe
-                  title={`YouTube - ${selectedRelease.title}`}
-                  src={modalYouTubeEmbed}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  loading="lazy"
-                  className="h-full w-full border-0"
-                />
+            {modalGallery.length > 0 ? (
+              <div className="space-y-2.5">
+                <div className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 dark:border-neutral-800">
+                  <img
+                    src={activeGalleryItem?.url}
+                    alt={`${selectedRelease.title} - ${activeGalleryItem?.label || 'Arte'}`}
+                    className="aspect-square max-h-96 w-full object-cover"
+                  />
+                </div>
+
+                {modalGallery.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {modalGallery.map((item, idx) => (
+                      <button
+                        key={`${item.url}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveGalleryIdx(idx)}
+                        className={`group relative flex items-center gap-2 overflow-hidden rounded-xl border p-1 pr-2.5 text-xs font-bold transition ${
+                          idx === activeGalleryIdx
+                            ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                            : 'border-neutral-200 bg-white text-neutral-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
+                        }`}
+                      >
+                        <img
+                          src={item.url}
+                          alt={item.label}
+                          className="h-10 w-10 rounded-lg object-cover"
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
-              selectedRelease.cover_url && (
-                <img
-                  src={selectedRelease.cover_url}
-                  alt={selectedRelease.title}
-                  className="aspect-square max-h-72 w-full rounded-xl object-cover"
-                />
-              )
+              <div className="flex aspect-square max-h-72 w-full items-center justify-center rounded-xl bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
+                <Disc3 className="h-12 w-12" />
+              </div>
             )}
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -543,9 +773,9 @@ export function Music() {
             )}
 
             <div className="flex flex-wrap gap-2 pt-1">
-              {selectedRelease.spotify_url && (
+              {modalSpotifyExternalUrl && (
                 <a
-                  href={selectedRelease.spotify_url}
+                  href={modalSpotifyExternalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
@@ -554,9 +784,9 @@ export function Music() {
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
-              {selectedRelease.youtube_url && (
+              {modalYouTubeExternalUrl && (
                 <a
-                  href={selectedRelease.youtube_url}
+                  href={modalYouTubeExternalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-800 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"

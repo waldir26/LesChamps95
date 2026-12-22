@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, Disc3, Calendar, Star } from 'lucide-react'
+import { Plus, Pencil, Trash2, Disc3, Calendar, Star, Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+import { ImageUploadField } from '../../components/admin/ImageUploadField'
 
 const EMPTY_FORM = {
   title: '',
+  is_group: false,
+  artist_ids: [],
   artist: '',
   type: 'single',
   release_date: '',
   cover_url: '',
+  back_cover_url: '',
   spotify_url: '',
   youtube_url: '',
   description: '',
   is_upcoming: false,
 }
 
+function cleanMediaValue(value) {
+  const trimmed = (value || '').trim()
+  return trimmed || null
+}
+
 export function AdminMusic() {
   const [releases, setReleases] = useState([])
+  const [crewArtists, setCrewArtists] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -49,6 +59,15 @@ export function AdminMusic() {
     let active = true
 
     supabase
+      .from('artists')
+      .select('id, name')
+      .order('name', { ascending: true })
+      .then(({ data }) => {
+        if (!active) return
+        setCrewArtists(data || [])
+      })
+
+    supabase
       .from('releases')
       .select('*')
       .order('release_date', { ascending: false })
@@ -78,10 +97,18 @@ export function AdminMusic() {
     setEditingId(release.id)
     setForm({
       title: release.title || '',
+      is_group: Boolean(release.is_group),
+      artist_ids: Array.isArray(release.artist_ids) ? release.artist_ids : [],
       artist: release.artist || '',
       type: release.type || 'single',
       release_date: release.release_date || '',
       cover_url: release.cover_url || '',
+      back_cover_url:
+        release.back_cover_url ||
+        release.back_url ||
+        release.rear_cover_url ||
+        release.cover_back_url ||
+        '',
       spotify_url: release.spotify_url || '',
       youtube_url: release.youtube_url || '',
       description: release.description || '',
@@ -96,19 +123,49 @@ export function AdminMusic() {
     setForm(EMPTY_FORM)
   }
 
+  function toggleArtist(member) {
+    const currentIds = form.artist_ids || []
+    const exists = currentIds.includes(member.id)
+    const nextIds = exists
+      ? currentIds.filter((id) => id !== member.id)
+      : [...currentIds, member.id]
+
+    const names = crewArtists
+      .filter((a) => nextIds.includes(a.id))
+      .map((a) => a.name)
+
+    setForm((prev) => ({
+      ...prev,
+      artist_ids: nextIds,
+      artist: names.join(', '),
+    }))
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
+    if (!form.title.trim()) {
+      setError('El título es obligatorio.')
+      return
+    }
+
     setSaving(true)
     setError('')
 
+    const resolvedArtist = form.is_group
+      ? 'LesChamps95'
+      : form.artist.trim() || null
+
     const payload = {
       title: form.title.trim(),
-      artist: form.artist.trim() || null,
+      is_group: form.is_group,
+      artist_ids: form.is_group ? [] : form.artist_ids,
+      artist: resolvedArtist,
       type: form.type,
       release_date: form.release_date || null,
       cover_url: form.cover_url.trim() || null,
-      spotify_url: form.spotify_url.trim() || null,
-      youtube_url: form.youtube_url.trim() || null,
+      back_cover_url: form.back_cover_url.trim() || null,
+      spotify_url: cleanMediaValue(form.spotify_url),
+      youtube_url: cleanMediaValue(form.youtube_url),
       description: form.description.trim() || null,
       is_upcoming: form.is_upcoming,
     }
@@ -207,9 +264,13 @@ export function AdminMusic() {
                 )}
 
                 <div>
-                  <div className="mb-1.5 flex items-center gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                     <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                       {release.type || 'single'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                      <Users className="h-3 w-3" />
+                      {release.is_group ? 'Grupal' : 'Solitario / Collab'}
                     </span>
                     {release.is_upcoming && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
@@ -267,7 +328,7 @@ export function AdminMusic() {
         onClose={closeForm}
         title={editingId ? 'Editar lanzamiento' : 'Nuevo lanzamiento'}
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
               Título *
@@ -282,20 +343,91 @@ export function AdminMusic() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Artista(s)
+          {/* Alcance: Grupal o Solitario / Collab + Selección de Crew */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                Artista(s) / Asignación *
               </label>
-              <input
-                type="text"
-                value={form.artist}
-                onChange={(e) => setForm({ ...form, artist: e.target.value })}
-                placeholder="Ej. LesChamps95, WalDealer"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-              />
+              <div className="inline-flex rounded-lg border border-neutral-200 p-0.5 dark:border-neutral-700">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      is_group: true,
+                      artist_ids: [],
+                      artist: 'LesChamps95',
+                    }))
+                  }
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                    form.is_group
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                      : 'text-neutral-600 dark:text-neutral-400'
+                  }`}
+                >
+                  Grupal
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      is_group: false,
+                      artist: prev.artist === 'LesChamps95' ? '' : prev.artist,
+                    }))
+                  }
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                    !form.is_group
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                      : 'text-neutral-600 dark:text-neutral-400'
+                  }`}
+                >
+                  Solitario / Collab
+                </button>
+              </div>
             </div>
 
+            {form.is_group ? (
+              <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">
+                Canción grupal asignada a <strong>LesChamps95</strong>
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {crewArtists.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {crewArtists.map((member) => {
+                      const selected = (form.artist_ids || []).includes(member.id)
+                      return (
+                        <button
+                          key={member.id}
+                          type="button"
+                          onClick={() => toggleArtist(member)}
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                            selected
+                              ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                              : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-300'
+                          }`}
+                        >
+                          {member.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={form.artist}
+                  onChange={(e) => setForm({ ...form, artist: e.target.value })}
+                  placeholder="Ej. WalDealer, Rafa Vinz (o feats)"
+                  className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                 Tipo
@@ -311,9 +443,7 @@ export function AdminMusic() {
                 <option value="beat-tape">Beat Tape</option>
               </select>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                 Fecha de estreno
@@ -325,44 +455,49 @@ export function AdminMusic() {
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>
+          </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                URL de portada
-              </label>
-              <input
-                type="url"
-                value={form.cover_url}
-                onChange={(e) => setForm({ ...form, cover_url: e.target.value })}
-                placeholder="https://..."
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-              />
-            </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ImageUploadField
+              label="Portada del lanzamiento"
+              folder="releases"
+              value={form.cover_url}
+              onChange={(url) => setForm({ ...form, cover_url: url })}
+            />
+
+            <ImageUploadField
+              label="Portada trasera (galería)"
+              folder="releases"
+              value={form.back_cover_url}
+              onChange={(url) => setForm({ ...form, back_cover_url: url })}
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Spotify (URL)
+                Spotify (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.spotify_url}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, spotify_url: e.target.value })}
-                placeholder="https://open.spotify.com/..."
+                placeholder="https://open.spotify.com/... o <iframe ...>"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                YouTube (URL)
+                YouTube (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.youtube_url}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, youtube_url: e.target.value })}
-                placeholder="https://youtube.com/..."
+                placeholder="https://youtube.com/... o <iframe ...>"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>

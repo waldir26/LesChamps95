@@ -13,6 +13,11 @@ const EMPTY_FORM = {
   email: '',
 }
 
+function cleanMediaValue(value) {
+  const trimmed = (value || '').trim()
+  return trimmed || null
+}
+
 export function AdminSettings() {
   const [settingsId, setSettingsId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -65,9 +70,9 @@ export function AdminSettings() {
       tagline: form.tagline.trim() || null,
       bio: form.bio.trim() || null,
       whatsapp: form.whatsapp.trim() || null,
-      instagram: form.instagram.trim() || null,
-      spotify: form.spotify.trim() || null,
-      youtube: form.youtube.trim() || null,
+      instagram: cleanMediaValue(form.instagram),
+      spotify: cleanMediaValue(form.spotify),
+      youtube: cleanMediaValue(form.youtube),
       email: form.email.trim() || null,
     }
 
@@ -120,6 +125,7 @@ export function AdminSettings() {
       ) : (
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="max-w-2xl space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900 sm:p-6"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -184,6 +190,7 @@ export function AdminSettings() {
               <input
                 type="email"
                 value={form.email}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="contacto@leschamps95.com"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
@@ -194,11 +201,12 @@ export function AdminSettings() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Instagram (URL)
+                Instagram (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.instagram}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 placeholder="https://instagram.com/..."
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
@@ -207,26 +215,28 @@ export function AdminSettings() {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Spotify (URL)
+                Spotify (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.spotify}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, spotify: e.target.value })}
-                placeholder="https://open.spotify.com/..."
+                placeholder="https://open.spotify.com/... o <iframe ...>"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                YouTube (URL)
+                YouTube (URL o &lt;iframe&gt;)
               </label>
               <input
-                type="url"
+                type="text"
                 value={form.youtube}
+                onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, youtube: e.target.value })}
-                placeholder="https://youtube.com/..."
+                placeholder="https://youtube.com/... o <iframe ...>"
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>
