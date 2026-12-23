@@ -9,6 +9,8 @@ import {
   Star,
   ExternalLink,
   Images,
+  Ticket,
+  Mic2,
   X,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -22,11 +24,25 @@ const EMPTY_FORM = {
   time_period: 'PM',
   location: '',
   maps_url: '',
+  ticket_url: '',
   guest_images: [],
   type: 'propio',
   description: '',
   flyer_url: '',
   is_featured: false,
+  opener_artist: '',
+  opener_format: 'colectivo',
+  opener_member: '',
+  opener_scope: '',
+}
+
+function isPastDate(dateStr) {
+  if (!dateStr) return false
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const evDate = new Date(`${String(dateStr).slice(0, 10)}T00:00:00`)
+  if (Number.isNaN(evDate.getTime())) return false
+  return evDate < today
 }
 
 function parseTimeLabel(raw) {
@@ -47,6 +63,12 @@ function formatTimeLabel(hour, period) {
   const cleanHour = (hour || '').trim()
   if (!cleanHour) return null
   return `${cleanHour} ${period === 'AM' ? 'AM' : 'PM'}`
+}
+
+function normalizeScopeLabel(raw) {
+  if (raw === 'local') return 'El Salvador'
+  if (raw === 'internacional') return 'Internacional'
+  return (raw || '').trim()
 }
 
 function normalizeGuestItems(raw) {
@@ -91,6 +113,7 @@ function normalizeGuestItems(raw) {
 
 export function AdminEvents() {
   const [events, setEvents] = useState([])
+  const [crewMembers, setCrewMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -101,6 +124,8 @@ export function AdminEvents() {
 
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+
+  const isFormPast = isPastDate(form.date)
 
   const fetchEvents = useCallback(async () => {
     const { data, error: fetchError } = await supabase
@@ -120,20 +145,22 @@ export function AdminEvents() {
   useEffect(() => {
     let active = true
 
-    supabase
-      .from('events')
-      .select('*')
-      .order('date', { ascending: false })
-      .then(({ data, error: fetchError }) => {
-        if (!active) return
-        if (fetchError) {
-          setError(`No se pudo cargar la lista de eventos: ${fetchError.message}`)
-        } else {
-          setError('')
-          setEvents(data || [])
-        }
-        setLoading(false)
-      })
+    Promise.all([
+      supabase.from('events').select('*').order('date', { ascending: false }),
+      supabase.from('artists').select('id, name').order('name', { ascending: true }),
+    ]).then(([evRes, crewRes]) => {
+      if (!active) return
+      if (evRes.error) {
+        setError(`No se pudo cargar la lista de eventos: ${evRes.error.message}`)
+      } else {
+        setError('')
+        setEvents(evRes.data || [])
+      }
+      if (!crewRes.error && crewRes.data) {
+        setCrewMembers(crewRes.data)
+      }
+      setLoading(false)
+    })
 
     return () => {
       active = false
@@ -157,11 +184,16 @@ export function AdminEvents() {
       time_period: parsedTime.time_period,
       location: eventItem.location || '',
       maps_url: eventItem.maps_url || '',
+      ticket_url: eventItem.ticket_url || '',
       guest_images: normalizeGuestItems(eventItem.guest_images),
       type: eventItem.type || eventItem.event_type || 'propio',
       description: eventItem.description || '',
       flyer_url: eventItem.flyer_url || '',
       is_featured: Boolean(eventItem.is_featured),
+      opener_artist: eventItem.opener_artist || '',
+      opener_format: eventItem.opener_format === 'individual' ? 'individual' : 'colectivo',
+      opener_member: eventItem.opener_member || '',
+      opener_scope: normalizeScopeLabel(eventItem.opener_scope),
     })
     setIsFormOpen(true)
   }
@@ -208,11 +240,14 @@ export function AdminEvents() {
 
     const eventType = form.type || 'propio'
     const eventDate = form.date || null
-    const timeLabel = formatTimeLabel(form.time_hour, form.time_period)
+    const isPast = isPastDate(eventDate)
+    const timeLabel = isPast ? null : formatTimeLabel(form.time_hour, form.time_period)
+    const ticketUrl = isPast ? null : form.ticket_url.trim() || null
     const guestImages = normalizeGuestItems(form.guest_images).map((item, idx) => ({
       url: item.url,
       name: item.name.trim() || `Artista ${idx + 1}`,
     }))
+    const openerArtist = form.is_featured ? form.opener_artist.trim() || null : null
 
     const payload = {
       title: form.title.trim(),
@@ -221,12 +256,20 @@ export function AdminEvents() {
       time_label: timeLabel,
       location: form.location.trim() || null,
       maps_url: form.maps_url.trim() || null,
+      ticket_url: ticketUrl,
       guest_images: guestImages,
       type: eventType,
       event_type: eventType,
       description: form.description.trim() || null,
       flyer_url: form.flyer_url.trim() || null,
       is_featured: form.is_featured,
+      opener_artist: openerArtist,
+      opener_format: openerArtist ? form.opener_format : 'colectivo',
+      opener_member:
+        openerArtist && form.opener_format === 'individual'
+          ? form.opener_member.trim() || null
+          : null,
+      opener_scope: openerArtist ? form.opener_scope.trim() || null : null,
     }
 
     const { error: saveError } = editingId
@@ -271,7 +314,7 @@ export function AdminEvents() {
             Eventos
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Administra shows, eventos propios/invitados, fotos de invitados y ubicación.
+            Administra shows, aperturas destacadas, fotos de invitados y ubicación.
           </p>
         </div>
 
@@ -309,6 +352,15 @@ export function AdminEvents() {
             const displayDate = eventItem.date || eventItem.event_date || ''
             const displayTime = eventItem.time_label || eventItem.event_time || ''
             const guestPhotos = normalizeGuestItems(eventItem.guest_images)
+            const hasOpener = Boolean(eventItem.is_featured && eventItem.opener_artist)
+            const scopeText = normalizeScopeLabel(eventItem.opener_scope)
+            const eventIsPast = isPastDate(displayDate)
+            const formatText =
+              eventItem.opener_format === 'individual'
+                ? eventItem.opener_member
+                  ? `Solo · ${eventItem.opener_member}`
+                  : 'Solo'
+                : 'Crew'
 
             return (
               <div
@@ -341,6 +393,13 @@ export function AdminEvents() {
                           Destacado
                         </span>
                       )}
+                      {hasOpener && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
+                          <Mic2 className="h-3 w-3" />
+                          {formatText}
+                          {scopeText ? ` · ${scopeText}` : ''}
+                        </span>
+                      )}
                       {guestPhotos.length > 0 && (
                         <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                           <Images className="h-3 w-3" />
@@ -353,6 +412,12 @@ export function AdminEvents() {
                       {eventItem.title}
                     </h2>
 
+                    {hasOpener && (
+                      <p className="mt-1 truncate text-xs font-semibold text-amber-800 dark:text-amber-300">
+                        Abrió para {eventItem.opener_artist}
+                      </p>
+                    )}
+
                     {displayDate && (
                       <p className="font-mono-num mt-1 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                         <Calendar className="h-3.5 w-3.5" />
@@ -360,7 +425,7 @@ export function AdminEvents() {
                       </p>
                     )}
 
-                    {displayTime && (
+                    {!eventIsPast && displayTime && (
                       <p className="font-mono-num mt-0.5 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                         <Clock className="h-3.5 w-3.5" />
                         {displayTime}
@@ -374,17 +439,30 @@ export function AdminEvents() {
                       </p>
                     )}
 
-                    {eventItem.maps_url && (
-                      <a
-                        href={eventItem.maps_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 underline underline-offset-2 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"
-                      >
-                        Google Maps
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                      {eventItem.maps_url && (
+                        <a
+                          href={eventItem.maps_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700 underline underline-offset-2 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white"
+                        >
+                          Google Maps
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {!eventIsPast && eventItem.ticket_url && (
+                        <a
+                          href={eventItem.ticket_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-900 dark:text-emerald-400 dark:hover:text-emerald-300"
+                        >
+                          <Ticket className="h-3 w-3" />
+                          Entradas
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -462,29 +540,31 @@ export function AdminEvents() {
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Hora (opcional)
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                value={form.time_hour}
-                onChange={(e) => setForm({ ...form, time_hour: e.target.value })}
-                placeholder="Ej. 7:00 o 20:00"
-                className="font-mono-num col-span-2 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-              />
-              <select
-                value={form.time_period}
-                onChange={(e) => setForm({ ...form, time_period: e.target.value })}
-                aria-label="AM o PM"
-                className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-              >
-                <option value="AM">AM</option>
-                <option value="PM">PM</option>
-              </select>
+          {!isFormPast && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                Hora (opcional)
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={form.time_hour}
+                  onChange={(e) => setForm({ ...form, time_hour: e.target.value })}
+                  placeholder="Ej. 7:00 o 20:00"
+                  className="font-mono-num col-span-2 w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                />
+                <select
+                  value={form.time_period}
+                  onChange={(e) => setForm({ ...form, time_period: e.target.value })}
+                  aria-label="AM o PM"
+                  className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                >
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
@@ -511,6 +591,24 @@ export function AdminEvents() {
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
             />
           </div>
+
+          {!isFormPast && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                Enlace para comprar entrada (opcional)
+              </label>
+              <input
+                type="url"
+                value={form.ticket_url}
+                onChange={(e) => setForm({ ...form, ticket_url: e.target.value })}
+                placeholder="https://... (si lo dejas vacío, abrirá WhatsApp)"
+                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+              />
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                Si no agregas un enlace, el botón enviará al usuario por WhatsApp.
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
@@ -574,17 +672,102 @@ export function AdminEvents() {
             </div>
           )}
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-200 px-3.5 py-2.5 dark:border-neutral-800">
-            <input
-              type="checkbox"
-              checked={form.is_featured}
-              onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
-              className="h-4 w-4 rounded accent-neutral-950 dark:accent-white"
-            />
-            <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Marcar como evento destacado
-            </span>
-          </label>
+          <div className="space-y-3 rounded-xl border border-neutral-200 p-3.5 dark:border-neutral-800">
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={form.is_featured}
+                onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
+                className="h-4 w-4 rounded accent-neutral-950 dark:accent-white"
+              />
+              <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                Marcar como evento destacado / hito
+              </span>
+            </label>
+
+            {form.is_featured && (
+              <div className="space-y-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                    Artista o show abierto (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.opener_artist}
+                    onChange={(e) => setForm({ ...form, opener_artist: e.target.value })}
+                    placeholder="Ej. Lil Supa, Dano, MDE Click..."
+                    className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                      Participación
+                    </label>
+                    <select
+                      value={form.opener_format}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          opener_format: e.target.value,
+                          opener_member:
+                            e.target.value === 'individual' ? form.opener_member : '',
+                        })
+                      }
+                      className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                    >
+                      <option value="colectivo">Colectivo (LesChamps95)</option>
+                      <option value="individual">Individual (miembro)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                      País
+                    </label>
+                    <input
+                      type="text"
+                      value={form.opener_scope}
+                      onChange={(e) => setForm({ ...form, opener_scope: e.target.value })}
+                      placeholder="Ej. El Salvador, Guatemala, México..."
+                      className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                    />
+                  </div>
+                </div>
+
+                {form.opener_format === 'individual' && (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                      Selecciona el miembro
+                    </label>
+                    {crewMembers.length > 0 ? (
+                      <select
+                        value={form.opener_member}
+                        onChange={(e) => setForm({ ...form, opener_member: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                      >
+                        <option value="">Selecciona un miembro...</option>
+                        {crewMembers.map((member) => (
+                          <option key={member.id} value={member.name}>
+                            {member.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={form.opener_member}
+                        onChange={(e) => setForm({ ...form, opener_member: e.target.value })}
+                        placeholder="Escribe el nombre del miembro..."
+                        className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <button

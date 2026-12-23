@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus, Pencil, Trash2, ShoppingBag, Tag, Images } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
@@ -6,7 +6,8 @@ import { ImageUploadField } from '../../components/admin/ImageUploadField'
 
 const EMPTY_FORM = {
   name: '',
-  category: 'camiseta',
+  category: '',
+  variant_mode: 'none', // 'none' | 'sizes' | 'dimensions'
   price: '',
   sizes: '',
   description: '',
@@ -63,20 +64,54 @@ function serializeSizes(sizesInput) {
   return list.length > 0 ? list.join(', ') : null
 }
 
+function inferVariantMode(category, sizesValue) {
+  const cat = String(category || '').toLowerCase()
+  const val = String(sizesValue || '').toLowerCase()
+
+  if (
+    /\b(sticker|stickers|poster|póster|posters|print|l[aá]mina|parche|banner|medida|medidas)\b/.test(
+      cat
+    ) ||
+    /\d+\s*(x|×)\s*\d+|\b(cm|mm|in|pulg)\b/.test(val)
+  ) {
+    return 'dimensions'
+  }
+
+  if (
+    /\b(camisa|camiseta|remera|hoodie|sudadera|gorra|cap|jersey|short|pantal[oó]n|ropa|talla|tallas)\b/.test(
+      cat
+    )
+  ) {
+    return 'sizes'
+  }
+
+  if (val.trim()) return 'sizes'
+  return 'none'
+}
+
 export function AdminMerch() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  // Estado del modal de crear/editar
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
-  // Estado del modal de confirmación para borrar
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
+
+  const existingCategories = useMemo(() => {
+    const map = new Map()
+    items.forEach((it) => {
+      const raw = String(it?.category || '').trim()
+      if (!raw) return
+      const key = raw.toLowerCase()
+      if (!map.has(key)) map.set(key, raw)
+    })
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'es'))
+  }, [items])
 
   const fetchItems = useCallback(async () => {
     const { data, error: fetchError } = await supabase
@@ -126,13 +161,16 @@ export function AdminMerch() {
     const existingGallery = getProductImages(item)
     const cover = item.image_url || existingGallery[0] || ''
     const extraImages = existingGallery.filter((u) => u !== cover)
+    const sizesText = normalizeSizesForInput(item.sizes)
+    const categoryText = item.category || ''
 
     setEditingId(item.id)
     setForm({
       name: item.name || '',
-      category: item.category || 'camiseta',
+      category: categoryText,
+      variant_mode: inferVariantMode(categoryText, sizesText),
       price: item.price !== null && item.price !== undefined ? String(item.price) : '',
-      sizes: normalizeSizesForInput(item.sizes),
+      sizes: sizesText,
       description: item.description || '',
       image_url: cover,
       images: extraImages,
@@ -147,22 +185,49 @@ export function AdminMerch() {
     setForm(EMPTY_FORM)
   }
 
+  function handleCategoryChange(nextCategory) {
+    setForm((prev) => {
+      const normalized = nextCategory.trim().toLowerCase()
+      const matchedItem = items.find(
+        (it) => String(it?.category || '').trim().toLowerCase() === normalized
+      )
+      const nextMode = matchedItem
+        ? inferVariantMode(matchedItem.category, matchedItem.sizes)
+        : inferVariantMode(nextCategory, prev.sizes)
+
+      return {
+        ...prev,
+        category: nextCategory,
+        variant_mode: nextMode,
+        sizes: nextMode === 'none' ? '' : prev.sizes,
+      }
+    })
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     setSaving(true)
     setError('')
+
+    const cleanCategory = (form.category || '').trim()
+    if (!cleanCategory) {
+      setSaving(false)
+      setError('Escribe o selecciona una categoría para el producto.')
+      return
+    }
 
     const rawUrls = [(form.image_url || '').trim(), ...(form.images || [])]
       .map((u) => (typeof u === 'string' ? u.trim() : ''))
       .filter(Boolean)
     const galleryUrls = Array.from(new Set(rawUrls))
     const parsedPrice = form.price !== '' ? Number(form.price) : null
+    const finalSizes = form.variant_mode === 'none' ? null : serializeSizes(form.sizes)
 
     const payload = {
       name: form.name.trim(),
-      category: (form.category || 'camiseta').trim(),
+      category: cleanCategory,
       price: parsedPrice !== null && !Number.isNaN(parsedPrice) ? parsedPrice : null,
-      sizes: serializeSizes(form.sizes),
+      sizes: finalSizes,
       description: (form.description || '').trim() || null,
       image_url: galleryUrls[0] || null,
       images: galleryUrls.length > 0 ? galleryUrls : [],
@@ -211,7 +276,7 @@ export function AdminMerch() {
             Merch
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Administra camisetas, hoodies, gorras y disponibilidad.
+            Crea categorías al vuelo y define si cada producto lleva tallas, medidas o ninguna.
           </p>
         </div>
 
@@ -248,11 +313,12 @@ export function AdminMerch() {
             const gallery = getProductImages(item)
             const cover = gallery[0] || item.image_url
             const sizesLabel = normalizeSizesForInput(item.sizes)
+            const mode = inferVariantMode(item.category, sizesLabel)
 
             return (
               <div
                 key={item.id}
-                className="flex flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900"
+                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
               >
                 <div className="space-y-3">
                   <div className="relative">
@@ -260,10 +326,10 @@ export function AdminMerch() {
                       <img
                         src={cover}
                         alt={item.name}
-                        className="h-40 w-full rounded-xl object-cover"
+                        className="block h-44 w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-40 w-full items-center justify-center rounded-xl bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
+                      <div className="flex h-44 w-full items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
                         <ShoppingBag className="h-8 w-8" />
                       </div>
                     )}
@@ -276,11 +342,11 @@ export function AdminMerch() {
                     )}
                   </div>
 
-                  <div>
+                  <div className="px-4">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                         <Tag className="h-3 w-3" />
-                        {item.category || 'Merch'}
+                        {item.category || 'Sin categoría'}
                       </span>
 
                       <span
@@ -298,18 +364,22 @@ export function AdminMerch() {
                       {item.name}
                     </h2>
 
-                    <div className="mt-1 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+                    <div className="mt-1 flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                       <span className="font-mono-num font-bold text-neutral-950 dark:text-white">
                         {item.price !== null && item.price !== undefined
                           ? `$${Number(item.price).toFixed(2)}`
                           : 'Precio por definir'}
                       </span>
-                      {sizesLabel && <span>Tallas: {sizesLabel}</span>}
+                      {sizesLabel && (
+                        <span className="truncate">
+                          {mode === 'dimensions' ? 'Medidas' : 'Tallas'}: {sizesLabel}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-end gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                <div className="mx-4 mt-4 flex items-center justify-end gap-2 border-t border-neutral-100 py-3 dark:border-neutral-800">
                   <button
                     type="button"
                     onClick={() => openEdit(item)}
@@ -349,7 +419,7 @@ export function AdminMerch() {
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Ej. Hoodie LesChamps95 Negra"
+              placeholder="Ej. Bienes Y Raíces CD o Hoodie LesChamps95"
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
             />
           </div>
@@ -357,19 +427,22 @@ export function AdminMerch() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Categoría
+                Categoría *
               </label>
-              <select
+              <input
+                type="text"
+                required
+                list="merch-categories-list"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                onChange={(e) => handleCategoryChange(e.target.value)}
+                placeholder="Escribe o crea: CD, Camisa, Sticker..."
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-              >
-                <option value="camiseta">Camiseta</option>
-                <option value="hoodie">Hoodie</option>
-                <option value="gorra">Gorra</option>
-                <option value="accesorio">Accesorio</option>
-                <option value="otro">Otro</option>
-              </select>
+              />
+              <datalist id="merch-categories-list">
+                {existingCategories.map((cat) => (
+                  <option key={cat} value={cat} />
+                ))}
+              </datalist>
             </div>
 
             <div>
@@ -390,16 +463,46 @@ export function AdminMerch() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Tallas disponibles
+              Tipo de variación
             </label>
-            <input
-              type="text"
-              value={form.sizes}
-              onChange={(e) => setForm({ ...form, sizes: e.target.value })}
-              placeholder="Ej. S, M, L, XL"
+            <select
+              value={form.variant_mode}
+              onChange={(e) => {
+                const nextMode = e.target.value
+                setForm((prev) => ({
+                  ...prev,
+                  variant_mode: nextMode,
+                  sizes: nextMode === 'none' ? '' : prev.sizes,
+                }))
+              }}
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
-            />
+            >
+              <option value="none">Sin talla ni medida (ej. CD, Vinilo)</option>
+              <option value="sizes">Con tallas (ej. Camisa, Hoodie, Gorra)</option>
+              <option value="dimensions">Con medidas (ej. Sticker, Póster)</option>
+            </select>
           </div>
+
+          {form.variant_mode !== 'none' && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                {form.variant_mode === 'dimensions'
+                  ? 'Medidas disponibles'
+                  : 'Tallas disponibles'}
+              </label>
+              <input
+                type="text"
+                value={form.sizes}
+                onChange={(e) => setForm({ ...form, sizes: e.target.value })}
+                placeholder={
+                  form.variant_mode === 'dimensions'
+                    ? 'Ej. 10x10 cm, 15x15 cm, 45x60 cm'
+                    : 'Ej. S, M, L, XL o Ajustable'
+                }
+                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+              />
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
@@ -409,7 +512,7 @@ export function AdminMerch() {
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="Material, estampado, detalles..."
+              placeholder="Material, estampado, tracklist, detalles..."
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
             />
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
+  Award,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -8,8 +9,11 @@ import {
   ExternalLink,
   Images,
   MapPin,
+  MessageCircle,
+  Mic2,
   Sparkles,
   Star,
+  Ticket,
   X,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -30,6 +34,25 @@ function getEventType(ev) {
   return ev?.type || ev?.event_type || 'propio'
 }
 
+function normalizeScopeLabel(raw) {
+  if (raw === 'local') return 'El Salvador'
+  if (raw === 'internacional') return 'Internacional'
+  return (raw || '').trim()
+}
+
+function isPastEvent(ev, today) {
+  const dateStr = getEventDate(ev)
+  if (!dateStr) return false
+  const evDate = new Date(`${dateStr}T00:00:00`)
+  if (Number.isNaN(evDate.getTime())) return false
+  return evDate < today
+}
+
+function isFeaturedPastMilestone(ev, today) {
+  const hasOpener = Boolean((ev?.opener_artist || '').trim())
+  return isPastEvent(ev, today) && (Boolean(ev?.is_featured) || hasOpener)
+}
+
 function formatEventDate(dateStr) {
   if (!dateStr) return 'Fecha por confirmar'
   const parsed = new Date(`${dateStr}T00:00:00`)
@@ -39,6 +62,19 @@ function formatEventDate(dateStr) {
     month: 'short',
     year: 'numeric',
   })
+}
+
+function getTicketHref(ev, whatsappNumber) {
+  const cleanUrl = (ev?.ticket_url || '').trim()
+  if (cleanUrl) {
+    return { href: cleanUrl, isExternal: true }
+  }
+  const msg = encodeURIComponent(
+    `Hola, quiero comprar entrada / más información sobre el evento "${ev?.title || ''}".`
+  )
+  const phone = whatsappNumber ? whatsappNumber.replace(/\D/g, '') : ''
+  const href = phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`
+  return { href, isExternal: false }
 }
 
 function normalizeGuestItems(raw) {
@@ -83,30 +119,33 @@ function normalizeGuestItems(raw) {
 
 export function Events() {
   const [events, setEvents] = useState([])
+  const [whatsappNumber, setWhatsappNumber] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [onlyFeatured, setOnlyFeatured] = useState(false)
+  const [onlyMilestones, setOnlyMilestones] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [lightboxIndex, setLightboxIndex] = useState(null)
 
   useEffect(() => {
     let active = true
 
-    supabase
-      .from('events')
-      .select('*')
-      .order('date', { ascending: false })
-      .then(({ data, error: fetchError }) => {
-        if (!active) return
-        if (fetchError) {
-          setError('No se pudieron cargar los eventos.')
-        } else {
-          setError('')
-          setEvents(data || [])
-        }
-        setLoading(false)
-      })
+    Promise.all([
+      supabase.from('events').select('*').order('date', { ascending: false }),
+      supabase.from('site_settings').select('whatsapp, phone').limit(1).maybeSingle(),
+    ]).then(([evRes, setRes]) => {
+      if (!active) return
+      if (evRes.error) {
+        setError('No se pudieron cargar los eventos.')
+      } else {
+        setError('')
+        setEvents(evRes.data || [])
+      }
+      const rawPhone = setRes.data?.whatsapp || setRes.data?.phone || ''
+      setWhatsappNumber(String(rawPhone).replace(/\D/g, ''))
+      setLoading(false)
+    })
 
     return () => {
       active = false
@@ -137,28 +176,26 @@ export function Events() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [lightboxIndex, selectedGuestImages.length])
 
-  const { upcoming, past } = useMemo(() => {
+  const { upcoming, milestones, past } = useMemo(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
     const filtered = events.filter((ev) => {
       const matchesType = typeFilter === 'all' || getEventType(ev) === typeFilter
       const matchesFeatured = !onlyFeatured || Boolean(ev.is_featured)
-      return matchesType && matchesFeatured
+      const matchesMilestone = !onlyMilestones || isFeaturedPastMilestone(ev, today)
+      return matchesType && matchesFeatured && matchesMilestone
     })
 
     const next = []
+    const pastMilestones = []
     const prev = []
 
     filtered.forEach((ev) => {
-      const dateStr = getEventDate(ev)
-      if (!dateStr) {
+      if (!isPastEvent(ev, today)) {
         next.push(ev)
-        return
-      }
-      const evDate = new Date(`${dateStr}T00:00:00`)
-      if (!Number.isNaN(evDate.getTime()) && evDate >= today) {
-        next.push(ev)
+      } else if (isFeaturedPastMilestone(ev, today)) {
+        pastMilestones.push(ev)
       } else {
         prev.push(ev)
       }
@@ -172,14 +209,25 @@ export function Events() {
       return dateA.localeCompare(dateB)
     })
 
-    return { upcoming: next, past: prev }
-  }, [events, typeFilter, onlyFeatured])
+    return { upcoming: next, milestones: pastMilestones, past: prev }
+  }, [events, typeFilter, onlyFeatured, onlyMilestones])
 
-  function renderCard(ev) {
+  function renderCard(ev, isMilestoneCard = false) {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const evIsPast = isPastEvent(ev, today)
     const dateStr = getEventDate(ev)
     const eventType = getEventType(ev)
     const timeLabel = ev.time_label || ev.event_time || ''
     const guestPhotos = normalizeGuestItems(ev.guest_images)
+    const openerArtist = (ev.opener_artist || '').trim()
+    const formatLabel =
+      ev.opener_format === 'individual'
+        ? ev.opener_member
+          ? `Individual · ${ev.opener_member}`
+          : 'Individual'
+        : 'Colectivo'
+    const scopeLabel = normalizeScopeLabel(ev.opener_scope)
 
     return (
       <button
@@ -189,7 +237,11 @@ export function Events() {
           setSelectedEvent(ev)
           setLightboxIndex(null)
         }}
-        className="group flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
+        className={`group flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-neutral-900 ${
+          isMilestoneCard
+            ? 'border-amber-300/90 hover:border-amber-500 dark:border-amber-500/40 dark:hover:border-amber-400'
+            : 'border-neutral-200 hover:border-neutral-950 dark:border-neutral-800 dark:hover:border-white'
+        }`}
       >
         <div className="relative w-full overflow-hidden bg-neutral-950">
           {ev.flyer_url ? (
@@ -229,12 +281,31 @@ export function Events() {
             {ev.title}
           </h3>
 
+          {openerArtist && (
+            <div className="mt-1.5 space-y-1">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                <Mic2 className="h-3.5 w-3.5 shrink-0" />
+                Apertura para {openerArtist}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                  {formatLabel}
+                </span>
+                {scopeLabel && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                    {scopeLabel}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           <p className="font-mono-num mt-1.5 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
             <Calendar className="h-3.5 w-3.5 shrink-0" />
             {formatEventDate(dateStr)}
           </p>
 
-          {timeLabel && (
+          {!evIsPast && timeLabel && (
             <p className="font-mono-num mt-1 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
               <Clock className="h-3.5 w-3.5 shrink-0" />
               {timeLabel}
@@ -254,7 +325,7 @@ export function Events() {
             </p>
           )}
 
-          <div className="mt-auto flex items-center justify-between border-t border-neutral-100 pt-3 mt-4 dark:border-neutral-800">
+          <div className="mt-4 mt-auto flex items-center justify-between border-t border-neutral-100 pt-3 dark:border-neutral-800">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-950 dark:text-white">
               Ver más información
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
@@ -271,8 +342,13 @@ export function Events() {
     )
   }
 
+  const todayForModal = new Date()
+  todayForModal.setHours(0, 0, 0, 0)
+  const selectedIsPast = selectedEvent ? isPastEvent(selectedEvent, todayForModal) : false
   const selectedTime = selectedEvent?.time_label || selectedEvent?.event_time || ''
   const selectedType = selectedEvent ? getEventType(selectedEvent) : 'propio'
+  const selectedOpener = (selectedEvent?.opener_artist || '').trim()
+  const selectedScope = selectedEvent ? normalizeScopeLabel(selectedEvent.opener_scope) : ''
   const activeGuest = lightboxIndex !== null ? selectedGuestImages[lightboxIndex] : null
 
   return (
@@ -283,7 +359,8 @@ export function Events() {
             Eventos &amp; Trayectoria
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
-            Shows propios, invitaciones y fechas que marcan el recorrido de LesChamps95.
+            Shows propios, aperturas históricas, invitaciones y fechas que marcan el recorrido de
+            LesChamps95.
           </p>
         </div>
 
@@ -317,6 +394,19 @@ export function Events() {
             <Star className={`h-3.5 w-3.5 ${onlyFeatured ? 'fill-current' : ''}`} />
             Solo destacados
           </button>
+
+          <button
+            type="button"
+            onClick={() => setOnlyMilestones((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              onlyMilestones
+                ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950'
+                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
+            }`}
+          >
+            <Award className="h-3.5 w-3.5" />
+            Aperturas / Hitos
+          </button>
         </div>
       </section>
 
@@ -328,7 +418,7 @@ export function Events() {
 
       {loading ? (
         <p className="text-sm text-neutral-500 dark:text-neutral-400">Cargando eventos...</p>
-      ) : upcoming.length === 0 && past.length === 0 ? (
+      ) : upcoming.length === 0 && milestones.length === 0 && past.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center dark:border-neutral-800 dark:bg-neutral-900">
           <Calendar className="mx-auto mb-2 h-8 w-8 text-neutral-400" />
           <p className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">
@@ -344,7 +434,26 @@ export function Events() {
                 <h2 className="font-display text-xl font-black sm:text-2xl">Próximas fechas</h2>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {upcoming.map(renderCard)}
+                {upcoming.map((ev) => renderCard(ev, false))}
+              </div>
+            </section>
+          )}
+
+          {milestones.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-amber-500" />
+                  <h2 className="font-display text-xl font-black sm:text-2xl">
+                    Aperturas &amp; Hitos destacados
+                  </h2>
+                </div>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Shows pasados abriendo para artistas o escenarios clave (colectivo o individual)
+                </span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {milestones.map((ev) => renderCard(ev, true))}
               </div>
             </section>
           )}
@@ -356,7 +465,7 @@ export function Events() {
                 <h2 className="font-display text-xl font-black sm:text-2xl">Trayectoria</h2>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {past.map(renderCard)}
+                {past.map((ev) => renderCard(ev, false))}
               </div>
             </section>
           )}
@@ -393,7 +502,24 @@ export function Events() {
                   Destacado
                 </span>
               )}
+              {selectedOpener && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
+                  <Mic2 className="h-3 w-3" />
+                  {selectedEvent.opener_format === 'individual'
+                    ? selectedEvent.opener_member
+                      ? `Individual (${selectedEvent.opener_member})`
+                      : 'Individual'
+                    : 'Colectivo'}
+                  {selectedScope ? ` · ${selectedScope}` : ''}
+                </span>
+              )}
             </div>
+
+            {selectedOpener && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+                Apertura para {selectedOpener}
+              </p>
+            )}
 
             <div className="space-y-1.5 text-sm text-neutral-600 dark:text-neutral-300">
               <p className="font-mono-num flex items-center gap-2">
@@ -401,7 +527,7 @@ export function Events() {
                 {formatEventDate(getEventDate(selectedEvent))}
               </p>
 
-              {selectedTime && (
+              {!selectedIsPast && selectedTime && (
                 <p className="font-mono-num flex items-center gap-2">
                   <Clock className="h-4 w-4 shrink-0" />
                   {selectedTime}
@@ -416,18 +542,48 @@ export function Events() {
               )}
             </div>
 
-            {selectedEvent.maps_url && (
-              <a
-                href={selectedEvent.maps_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2 text-xs font-bold text-neutral-900 transition hover:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:hover:border-white"
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                Ver ubicación en Google Maps
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
+            {(() => {
+              const ticket = getTicketHref(selectedEvent, whatsappNumber)
+              if (selectedIsPast && !selectedEvent.maps_url) return null
+
+              return (
+                <div className="flex flex-wrap gap-2">
+                  {!selectedIsPast && (
+                    <a
+                      href={ticket.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition hover:opacity-90 ${
+                        ticket.isExternal
+                          ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      }`}
+                    >
+                      {ticket.isExternal ? (
+                        <Ticket className="h-4 w-4" />
+                      ) : (
+                        <MessageCircle className="h-4 w-4" />
+                      )}
+                      {ticket.isExternal ? 'Comprar entrada' : 'Comprar entrada por WhatsApp'}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+
+                  {selectedEvent.maps_url && (
+                    <a
+                      href={selectedEvent.maps_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-xs font-bold text-neutral-900 transition hover:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-800 dark:text-white dark:hover:border-white"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      Ver ubicación en Google Maps
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              )
+            })()}
 
             {selectedEvent.description && (
               <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">

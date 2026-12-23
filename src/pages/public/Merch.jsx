@@ -26,10 +26,23 @@ function formatCategoryLabel(value) {
 
 function parseSizes(sizesText) {
   if (!sizesText) return []
-  return sizesText
-    .split(',')
+  if (Array.isArray(sizesText)) {
+    return sizesText.map((s) => String(s).trim()).filter(Boolean)
+  }
+  return String(sizesText)
+    .split(/[\n,]+/)
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+function isDimensionsVariant(category, sizesList) {
+  const cat = normalizeCategory(category)
+  const joined = (sizesList || []).join(' ').toLowerCase()
+  return (
+    /\b(sticker|stickers|poster|póster|posters|print|l[aá]mina|parche|banner|medida|medidas)\b/.test(
+      cat
+    ) || /\d+\s*(x|×)\s*\d+|\b(cm|mm|in|pulg)\b/.test(joined)
+  )
 }
 
 function getProductImages(item) {
@@ -65,13 +78,14 @@ function getProductImages(item) {
   return Array.from(new Set(urls))
 }
 
-function buildWhatsAppUrl(phone, item, selectedSize) {
+function buildWhatsAppUrl(phone, item, selectedSize, usesDimensions) {
   const cleanPhone = (phone || '').replace(/\D/g, '')
   const priceText =
     item.price !== null && item.price !== undefined
       ? ` ($${Number(item.price).toFixed(2)})`
       : ''
-  const sizeText = selectedSize ? ` - Talla ${selectedSize}` : ''
+  const variantLabel = usesDimensions ? 'Medida' : 'Talla'
+  const sizeText = selectedSize ? ` - ${variantLabel} ${selectedSize}` : ''
   const message = `Hola LesChamps95, quiero pedir: ${item.name}${sizeText}${priceText}.`
 
   if (!cleanPhone) {
@@ -218,6 +232,9 @@ export function Merch() {
   }
 
   const modalSizes = selectedItem ? parseSizes(selectedItem.sizes) : []
+  const modalUsesDimensions = selectedItem
+    ? isDimensionsVariant(selectedItem.category, modalSizes)
+    : false
   const safeImageIndex =
     modalImages.length > 0 ? Math.min(activeImageIndex, modalImages.length - 1) : 0
   const currentImageUrl = modalImages[safeImageIndex] || ''
@@ -231,7 +248,7 @@ export function Merch() {
             Merch
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
-            Prendas y accesorios oficiales de LesChamps95. Pedidos directos por WhatsApp.
+            Prendas, ediciones físicas y accesorios de LesChamps95. Pedidos directos por WhatsApp.
           </p>
         </div>
 
@@ -293,7 +310,8 @@ export function Merch() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {paginatedItems.map((item) => {
               const available = item.in_stock !== false
-              const galleryCount = getProductImages(item).length
+              const gallery = getProductImages(item)
+              const galleryCount = gallery.length
               return (
                 <button
                   key={item.id}
@@ -302,9 +320,9 @@ export function Merch() {
                   className="group flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
                 >
                   <div className="relative aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-                    {item.image_url || galleryCount > 0 ? (
+                    {galleryCount > 0 ? (
                       <img
-                        src={item.image_url || getProductImages(item)[0]}
+                        src={gallery[0]}
                         alt={item.name}
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                       />
@@ -403,7 +421,7 @@ export function Merch() {
         </div>
       )}
 
-      {/* Modal de detalle + galería + compra por WhatsApp */}
+      {/* Modal de detalle + galería sin bordes laterales + compra por WhatsApp */}
       <Modal
         isOpen={Boolean(selectedItem)}
         onClose={closeProductModal}
@@ -413,24 +431,24 @@ export function Merch() {
           <div className="space-y-4">
             {currentImageUrl ? (
               <div className="space-y-2.5">
-                <div className="group relative aspect-square max-h-80 w-full overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-950">
+                <div className="group relative -mx-4 aspect-square max-h-96 w-[calc(100%+2rem)] overflow-hidden bg-neutral-100 sm:-mx-6 sm:w-[calc(100%+3rem)] dark:bg-neutral-950">
                   <button
                     type="button"
                     onClick={() => setLightboxOpen(true)}
-                    className="h-full w-full cursor-zoom-in"
+                    className="block h-full w-full cursor-zoom-in"
                     aria-label="Ver imagen completa"
                   >
                     <img
                       src={currentImageUrl}
                       alt={`${selectedItem.name} - foto ${safeImageIndex + 1}`}
-                      className="h-full w-full object-contain"
+                      className="block h-full w-full object-cover"
                     />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setLightboxOpen(true)}
-                    className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-neutral-950/80 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-neutral-950"
+                    className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg bg-neutral-950/80 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-neutral-950"
                   >
                     <Maximize2 className="h-3.5 w-3.5" />
                     Ver completa
@@ -441,7 +459,7 @@ export function Merch() {
                       <button
                         type="button"
                         onClick={prevImage}
-                        className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-neutral-950/75 p-1.5 text-white backdrop-blur-sm transition hover:bg-neutral-950"
+                        className="absolute top-1/2 left-2.5 -translate-y-1/2 rounded-full bg-neutral-950/75 p-1.5 text-white backdrop-blur-sm transition hover:bg-neutral-950"
                         aria-label="Foto anterior"
                       >
                         <ChevronLeft className="h-4 w-4" />
@@ -449,12 +467,12 @@ export function Merch() {
                       <button
                         type="button"
                         onClick={nextImage}
-                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-neutral-950/75 p-1.5 text-white backdrop-blur-sm transition hover:bg-neutral-950"
+                        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-neutral-950/75 p-1.5 text-white backdrop-blur-sm transition hover:bg-neutral-950"
                         aria-label="Foto siguiente"
                       >
                         <ChevronRight className="h-4 w-4" />
                       </button>
-                      <span className="font-mono-num absolute top-2.5 left-2.5 rounded-full bg-neutral-950/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                      <span className="font-mono-num absolute top-3 left-3 rounded-full bg-neutral-950/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                         {safeImageIndex + 1} / {modalImages.length}
                       </span>
                     </>
@@ -513,7 +531,7 @@ export function Merch() {
             {modalSizes.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                  Selecciona talla
+                  {modalUsesDimensions ? 'Selecciona medida' : 'Selecciona talla'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {modalSizes.map((size) => (
@@ -536,7 +554,7 @@ export function Merch() {
 
             <div className="pt-2">
               <a
-                href={buildWhatsAppUrl(whatsappNumber, selectedItem, selectedSize)}
+                href={buildWhatsAppUrl(whatsappNumber, selectedItem, selectedSize, modalUsesDimensions)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
