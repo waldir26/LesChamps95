@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Users, ExternalLink } from 'lucide-react'
+import { Users, ExternalLink, Facebook, Disc3 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 import { InstagramIcon, SpotifyIcon, YoutubeIcon } from '../../components/common/BrandIcons'
@@ -11,7 +11,25 @@ function normalizeUrl(value, type) {
   if (clean.startsWith('http://') || clean.startsWith('https://')) return clean
   const handle = clean.replace(/^@/, '')
   if (type === 'instagram') return `https://instagram.com/${handle}`
+  if (type === 'facebook') return `https://facebook.com/${handle}`
   return `https://${clean}`
+}
+
+function getSpotifyEmbedUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null
+  const clean = rawUrl.trim()
+  if (!clean) return null
+
+  const match = clean.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([a-zA-Z0-9]+)/i)
+  if (match) {
+    return `https://open.spotify.com/embed/${match[1]}/${match[2]}?utm_source=generator&theme=0`
+  }
+
+  if (clean.includes('open.spotify.com/embed/')) {
+    return clean
+  }
+
+  return null
 }
 
 export function Crew() {
@@ -52,6 +70,17 @@ export function Crew() {
     selectedMember?.youtube_url || selectedMember?.youtube,
     'youtube'
   )
+  const selectedFacebook = normalizeUrl(
+    selectedMember?.facebook_url || selectedMember?.facebook,
+    'facebook'
+  )
+
+  const selectedTrackUrl = (selectedMember?.featured_track_url || '').trim()
+  const selectedTrackTitle = (selectedMember?.featured_track_title || '').trim()
+  const selectedTrackType =
+    selectedMember?.featured_track_type === 'spotify' ? 'spotify' : 'audio'
+  const spotifyEmbedUrl =
+    selectedTrackType === 'spotify' ? getSpotifyEmbedUrl(selectedTrackUrl) : null
 
   return (
     <div className="space-y-8 pb-6">
@@ -86,6 +115,8 @@ export function Crew() {
             const ig = normalizeUrl(member.instagram, 'instagram')
             const sp = normalizeUrl(member.spotify_url || member.spotify, 'spotify')
             const yt = normalizeUrl(member.youtube_url || member.youtube, 'youtube')
+            const fb = normalizeUrl(member.facebook_url || member.facebook, 'facebook')
+            const hasTrack = Boolean((member.featured_track_url || '').trim())
 
             return (
               <div
@@ -97,17 +128,28 @@ export function Crew() {
                   onClick={() => setSelectedMember(member)}
                   className="group flex flex-1 flex-col items-center text-center"
                 >
-                  {member.photo_url ? (
-                    <img
-                      src={member.photo_url}
-                      alt={member.name}
-                      className="aspect-square w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
-                      <Users className="h-10 w-10" />
-                    </div>
-                  )}
+                  <div className="relative w-full">
+                    {member.photo_url ? (
+                      <img
+                        src={member.photo_url}
+                        alt={member.name}
+                        className="aspect-square w-full rounded-xl object-cover transition duration-300 group-hover:scale-[1.02]"
+                      />
+                    ) : (
+                      <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
+                        <Users className="h-10 w-10" />
+                      </div>
+                    )}
+
+                    {hasTrack && (
+                      <span
+                        title={member.featured_track_title || 'Tema destacado'}
+                        className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm"
+                      >
+                        <Disc3 className="h-3 w-3" />
+                      </span>
+                    )}
+                  </div>
 
                   <h2 className="font-display mt-3 w-full truncate text-base font-bold text-neutral-950 dark:text-white">
                     {member.name}
@@ -126,8 +168,8 @@ export function Crew() {
                   )}
                 </button>
 
-                {(ig || sp || yt) && (
-                  <div className="mt-3 flex items-center justify-center gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                {(ig || sp || yt || fb) && (
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 border-t border-neutral-100 pt-3 dark:border-neutral-800">
                     {ig && (
                       <a
                         href={ig}
@@ -159,6 +201,17 @@ export function Crew() {
                         className="rounded-lg border border-neutral-200 p-2 text-red-600 transition hover:border-red-600 hover:bg-red-50 dark:border-neutral-700 dark:text-red-400 dark:hover:border-red-400 dark:hover:bg-red-950/40"
                       >
                         <YoutubeIcon className="h-4 w-4" />
+                      </a>
+                    )}
+                    {fb && (
+                      <a
+                        href={fb}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Facebook de ${member.name}`}
+                        className="rounded-lg border border-neutral-200 p-2 text-blue-600 transition hover:border-blue-600 hover:bg-blue-50 dark:border-neutral-700 dark:text-blue-400 dark:hover:border-blue-400 dark:hover:bg-blue-950/40"
+                      >
+                        <Facebook className="h-4 w-4" />
                       </a>
                     )}
                   </div>
@@ -197,6 +250,30 @@ export function Crew() {
               </p>
             )}
 
+            {/* Canción destacada anclada */}
+            {selectedTrackUrl && (
+              <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-neutral-800 dark:text-neutral-200">
+                  <Disc3 className="h-3.5 w-3.5 text-amber-500" />
+                  {selectedTrackTitle || 'Tema destacado'}
+                </p>
+
+                {selectedTrackType === 'spotify' && spotifyEmbedUrl ? (
+                  <iframe
+                    src={spotifyEmbedUrl}
+                    title={selectedTrackTitle || `Tema de ${selectedMember.name}`}
+                    width="100%"
+                    height="80"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy"
+                    className="rounded-lg border-0"
+                  />
+                ) : (
+                  <audio controls preload="none" src={selectedTrackUrl} className="w-full" />
+                )}
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-2 pt-1">
               {selectedInstagram && (
                 <a
@@ -231,6 +308,18 @@ export function Crew() {
                 >
                   <YoutubeIcon className="h-3.5 w-3.5" />
                   YouTube
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+              {selectedFacebook && (
+                <a
+                  href={selectedFacebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 px-4 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900/60 dark:text-blue-400 dark:hover:bg-blue-950/40"
+                >
+                  <Facebook className="h-3.5 w-3.5" />
+                  Facebook
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
