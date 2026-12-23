@@ -5,6 +5,15 @@ import { supabase } from '../../lib/supabase'
 
 const DEFAULT_HERO_IMAGE = '/logo-leschamps95.jpg'
 
+function getTodayStr() {
+  const today = new Date()
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
 export function Home() {
   const [featuredEvents, setFeaturedEvents] = useState([])
   const [merchItems, setMerchItems] = useState([])
@@ -14,13 +23,15 @@ export function Home() {
 
   useEffect(() => {
     let active = true
+    const todayStr = getTodayStr()
 
     Promise.all([
       supabase
         .from('events')
         .select('*')
         .eq('is_featured', true)
-        .order('date', { ascending: false })
+        .gte('date', todayStr)
+        .order('date', { ascending: true })
         .limit(6),
       supabase
         .from('merch')
@@ -119,7 +130,7 @@ export function Home() {
           <p className="text-sm text-neutral-500">Cargando eventos...</p>
         ) : featuredEvents.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-neutral-300 p-6 text-sm text-neutral-500 dark:border-neutral-800">
-            No hay eventos destacados por ahora.
+            No hay próximos eventos destacados por ahora.
           </p>
         ) : (
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible">
