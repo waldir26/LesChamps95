@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, User } from 'lucide-react'
+import { Plus, Pencil, Trash2, User, Youtube, Facebook, Disc3 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 import { ImageUploadField } from '../../components/admin/ImageUploadField'
@@ -11,6 +11,11 @@ const EMPTY_FORM = {
   photo_url: '',
   instagram: '',
   spotify: '',
+  youtube_url: '',
+  facebook_url: '',
+  featured_track_title: '',
+  featured_track_url: '',
+  featured_track_type: 'audio',
 }
 
 function cleanMediaValue(value) {
@@ -86,6 +91,11 @@ export function AdminCrew() {
       photo_url: member.photo_url || '',
       instagram: member.instagram || '',
       spotify: member.spotify || '',
+      youtube_url: member.youtube_url || '',
+      facebook_url: member.facebook_url || '',
+      featured_track_title: member.featured_track_title || '',
+      featured_track_url: member.featured_track_url || '',
+      featured_track_type: member.featured_track_type === 'spotify' ? 'spotify' : 'audio',
     })
     setIsFormOpen(true)
   }
@@ -106,6 +116,7 @@ export function AdminCrew() {
     setSaving(true)
     setError('')
 
+    const trackUrl = cleanMediaValue(form.featured_track_url)
     const payload = {
       name: form.name.trim(),
       role: form.role.trim() || null,
@@ -113,6 +124,11 @@ export function AdminCrew() {
       photo_url: form.photo_url.trim() || null,
       instagram: cleanMediaValue(form.instagram),
       spotify: cleanMediaValue(form.spotify),
+      youtube_url: cleanMediaValue(form.youtube_url),
+      facebook_url: cleanMediaValue(form.facebook_url),
+      featured_track_title: trackUrl ? cleanMediaValue(form.featured_track_title) : null,
+      featured_track_url: trackUrl,
+      featured_track_type: trackUrl ? form.featured_track_type : 'audio',
     }
 
     const { error: saveError } = editingId
@@ -157,7 +173,7 @@ export function AdminCrew() {
             Crew
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Administra los integrantes, sus bios y redes.
+            Administra los integrantes, sus bios, redes y tema anclado.
           </p>
         </div>
 
@@ -221,6 +237,29 @@ export function AdminCrew() {
                     <p className="mt-1 line-clamp-2 text-xs text-neutral-600 dark:text-neutral-400">
                       {member.bio}
                     </p>
+                  )}
+
+                  {(member.youtube_url || member.facebook_url || member.featured_track_url) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {member.youtube_url && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                          <Youtube className="h-3 w-3" />
+                          YT
+                        </span>
+                      )}
+                      {member.facebook_url && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                          <Facebook className="h-3 w-3" />
+                          FB
+                        </span>
+                      )}
+                      {member.featured_track_url && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                          <Disc3 className="h-3 w-3" />
+                          {member.featured_track_title || 'Track'}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -328,6 +367,85 @@ export function AdminCrew() {
                 onInvalid={(e) => e.preventDefault()}
                 onChange={(e) => setForm({ ...form, spotify: e.target.value })}
                 placeholder="https://open.spotify.com/... o <iframe ...>"
+                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                <Youtube className="h-3.5 w-3.5 text-red-600" />
+                YouTube (canal)
+              </label>
+              <input
+                type="url"
+                value={form.youtube_url}
+                onChange={(e) => setForm({ ...form, youtube_url: e.target.value })}
+                placeholder="https://www.youtube.com/@..."
+                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                <Facebook className="h-3.5 w-3.5 text-blue-600" />
+                Facebook (página)
+              </label>
+              <input
+                type="url"
+                value={form.facebook_url}
+                onChange={(e) => setForm({ ...form, facebook_url: e.target.value })}
+                placeholder="https://www.facebook.com/..."
+                className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-neutral-200 p-3.5 dark:border-neutral-800">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-neutral-700 dark:text-neutral-300">
+              <Disc3 className="h-3.5 w-3.5" />
+              Canción destacada anclada (opcional)
+            </p>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Título / EP / Álbum
+                </label>
+                <input
+                  type="text"
+                  value={form.featured_track_title}
+                  onChange={(e) => setForm({ ...form, featured_track_title: e.target.value })}
+                  placeholder="Ej. Verso 95 — EP Vol. 1"
+                  className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Tipo de reproductor
+                </label>
+                <select
+                  value={form.featured_track_type}
+                  onChange={(e) => setForm({ ...form, featured_track_type: e.target.value })}
+                  className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
+                >
+                  <option value="audio">Audio MP3 / Preview</option>
+                  <option value="spotify">Enlace de Spotify</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                URL del audio (.mp3) o track de Spotify
+              </label>
+              <input
+                type="url"
+                value={form.featured_track_url}
+                onChange={(e) => setForm({ ...form, featured_track_url: e.target.value })}
+                placeholder="https://.../preview.mp3 o https://open.spotify.com/track/..."
                 className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
               />
             </div>
