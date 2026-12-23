@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  GalleryHorizontalEnd,
   Images,
   MapPin,
   MessageCircle,
@@ -77,6 +78,37 @@ function getTicketHref(ev, whatsappNumber) {
   return { href, isExternal: false }
 }
 
+function normalizeGalleryUrls(raw) {
+  if (!raw) return []
+
+  let list = raw
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      list = JSON.parse(raw)
+    } catch {
+      list = raw
+        .split(/[\n,]+/)
+        .map((u) => u.trim())
+        .filter((u) => /^https?:\/\//i.test(u))
+    }
+  }
+
+  if (!Array.isArray(list)) return []
+
+  const seen = new Set()
+  const urls = []
+  list.forEach((entry) => {
+    const url =
+      typeof entry === 'string'
+        ? entry.trim()
+        : String(entry?.url || entry?.image_url || '').trim()
+    if (!url || seen.has(url)) return
+    seen.add(url)
+    urls.push(url)
+  })
+  return urls
+}
+
 function normalizeGuestItems(raw) {
   if (!raw) return []
 
@@ -117,6 +149,88 @@ function normalizeGuestItems(raw) {
   return items
 }
 
+function EventGalleryCarousel({ urls, title, onOpenLightbox }) {
+  const [slideIndex, setSlideIndex] = useState(0)
+
+  useEffect(() => {
+    setSlideIndex(0)
+  }, [urls])
+
+  if (!urls.length) return null
+
+  const safeIndex = slideIndex % urls.length
+  const goPrev = () => setSlideIndex((prev) => (prev - 1 + urls.length) % urls.length)
+  const goNext = () => setSlideIndex((prev) => (prev + 1) % urls.length)
+
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-neutral-600 dark:text-neutral-300">
+          <GalleryHorizontalEnd className="h-3.5 w-3.5 text-indigo-500" />
+          Galería del evento
+        </p>
+        <span className="font-mono-num text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+          {safeIndex + 1} / {urls.length}
+        </span>
+      </div>
+
+      <div className="relative overflow-hidden rounded-xl bg-neutral-950">
+        <button
+          type="button"
+          onClick={() => onOpenLightbox(safeIndex)}
+          className="block w-full text-left"
+          aria-label={`Ampliar foto ${safeIndex + 1} de ${title}`}
+        >
+          <img
+            src={urls[safeIndex]}
+            alt={`${title} — foto ${safeIndex + 1}`}
+            className="aspect-[16/10] w-full object-cover transition duration-300 hover:scale-[1.02]"
+          />
+        </button>
+
+        {urls.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Foto anterior de la galería"
+              className="absolute top-1/2 left-2.5 -translate-y-1/2 rounded-full bg-neutral-950/75 p-2 text-white backdrop-blur-sm transition hover:bg-neutral-950"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Foto siguiente de la galería"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-neutral-950/75 p-2 text-white backdrop-blur-sm transition hover:bg-neutral-950"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {urls.length > 1 && (
+        <div className="flex items-center justify-center gap-1.5 pt-0.5">
+          {urls.map((url, idx) => (
+            <button
+              key={`${url}-${idx}`}
+              type="button"
+              onClick={() => setSlideIndex(idx)}
+              aria-label={`Ir a foto ${idx + 1}`}
+              className={`h-1.5 rounded-full transition-all ${
+                idx === safeIndex
+                  ? 'w-5 bg-neutral-950 dark:bg-white'
+                  : 'w-1.5 bg-neutral-300 hover:bg-neutral-400 dark:bg-neutral-700 dark:hover:bg-neutral-600'
+              }`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Events() {
   const [events, setEvents] = useState([])
   const [whatsappNumber, setWhatsappNumber] = useState('')
@@ -126,7 +240,7 @@ export function Events() {
   const [onlyFeatured, setOnlyFeatured] = useState(false)
   const [onlyMilestones, setOnlyMilestones] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
-  const [lightboxIndex, setLightboxIndex] = useState(null)
+  const [lightbox, setLightbox] = useState(null) // { source: 'guests' | 'gallery', index: number }
 
   useEffect(() => {
     let active = true
@@ -157,24 +271,47 @@ export function Events() {
     [selectedEvent]
   )
 
+  const selectedGalleryUrls = useMemo(
+    () => (selectedEvent ? normalizeGalleryUrls(selectedEvent.gallery_urls) : []),
+    [selectedEvent]
+  )
+
+  const lightboxItems = useMemo(() => {
+    if (!lightbox) return []
+    if (lightbox.source === 'gallery') {
+      return selectedGalleryUrls.map((url, idx) => ({
+        url,
+        label: `${selectedEvent?.title || 'Evento'} — Foto ${idx + 1}`,
+      }))
+    }
+    return selectedGuestImages.map((guest) => ({
+      url: guest.url,
+      label: guest.name,
+    }))
+  }, [lightbox, selectedGalleryUrls, selectedGuestImages, selectedEvent?.title])
+
   useEffect(() => {
-    if (lightboxIndex === null) return
+    if (!lightbox || lightboxItems.length === 0) return
 
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
-        setLightboxIndex(null)
-      } else if (e.key === 'ArrowRight' && selectedGuestImages.length > 1) {
-        setLightboxIndex((prev) => (prev + 1) % selectedGuestImages.length)
-      } else if (e.key === 'ArrowLeft' && selectedGuestImages.length > 1) {
-        setLightboxIndex(
-          (prev) => (prev - 1 + selectedGuestImages.length) % selectedGuestImages.length
-        )
+        setLightbox(null)
+      } else if (e.key === 'ArrowRight' && lightboxItems.length > 1) {
+        setLightbox((prev) => ({
+          ...prev,
+          index: (prev.index + 1) % lightboxItems.length,
+        }))
+      } else if (e.key === 'ArrowLeft' && lightboxItems.length > 1) {
+        setLightbox((prev) => ({
+          ...prev,
+          index: (prev.index - 1 + lightboxItems.length) % lightboxItems.length,
+        }))
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [lightboxIndex, selectedGuestImages.length])
+  }, [lightbox, lightboxItems.length])
 
   const { upcoming, milestones, past } = useMemo(() => {
     const today = new Date()
@@ -220,6 +357,7 @@ export function Events() {
     const eventType = getEventType(ev)
     const timeLabel = ev.time_label || ev.event_time || ''
     const guestPhotos = normalizeGuestItems(ev.guest_images)
+    const galleryPhotos = normalizeGalleryUrls(ev.gallery_urls)
     const openerArtist = (ev.opener_artist || '').trim()
     const formatLabel =
       ev.opener_format === 'individual'
@@ -235,7 +373,7 @@ export function Events() {
         type="button"
         onClick={() => {
           setSelectedEvent(ev)
-          setLightboxIndex(null)
+          setLightbox(null)
         }}
         className={`group flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-neutral-900 ${
           isMilestoneCard
@@ -268,11 +406,21 @@ export function Events() {
             )}
           </div>
 
-          {guestPhotos.length > 0 && (
-            <span className="font-mono-num absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-              <Images className="h-3 w-3" />
-              {guestPhotos.length}
-            </span>
+          {(guestPhotos.length > 0 || galleryPhotos.length > 0) && (
+            <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
+              {galleryPhotos.length > 0 && (
+                <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                  <GalleryHorizontalEnd className="h-3 w-3 text-indigo-300" />
+                  {galleryPhotos.length}
+                </span>
+              )}
+              {guestPhotos.length > 0 && (
+                <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                  <Images className="h-3 w-3" />
+                  {guestPhotos.length}
+                </span>
+              )}
+            </div>
           )}
         </div>
 
@@ -325,16 +473,22 @@ export function Events() {
             </p>
           )}
 
-          <div className="mt-4 mt-auto flex items-center justify-between border-t border-neutral-100 pt-3 dark:border-neutral-800">
+          <div className="mt-auto flex items-center justify-between border-t border-neutral-100 pt-3 dark:border-neutral-800">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-950 dark:text-white">
               Ver más información
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
             </span>
 
-            {guestPhotos.length > 0 && (
-              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
-                +{guestPhotos.length} {guestPhotos.length === 1 ? 'invitado' : 'invitados'}
+            {galleryPhotos.length > 0 ? (
+              <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                Galería ({galleryPhotos.length})
               </span>
+            ) : (
+              guestPhotos.length > 0 && (
+                <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                  +{guestPhotos.length} {guestPhotos.length === 1 ? 'invitado' : 'invitados'}
+                </span>
+              )
             )}
           </div>
         </div>
@@ -349,7 +503,10 @@ export function Events() {
   const selectedType = selectedEvent ? getEventType(selectedEvent) : 'propio'
   const selectedOpener = (selectedEvent?.opener_artist || '').trim()
   const selectedScope = selectedEvent ? normalizeScopeLabel(selectedEvent.opener_scope) : ''
-  const activeGuest = lightboxIndex !== null ? selectedGuestImages[lightboxIndex] : null
+  const activeLightboxItem =
+    lightbox && lightboxItems.length > 0
+      ? lightboxItems[lightbox.index % lightboxItems.length]
+      : null
 
   return (
     <div className="space-y-8 pb-6">
@@ -476,7 +633,7 @@ export function Events() {
         isOpen={Boolean(selectedEvent)}
         onClose={() => {
           setSelectedEvent(null)
-          setLightboxIndex(null)
+          setLightbox(null)
         }}
         title={selectedEvent?.title || 'Detalle del evento'}
       >
@@ -591,6 +748,14 @@ export function Events() {
               </p>
             )}
 
+            {/* Carrusel independiente de galería del evento */}
+            <EventGalleryCarousel
+              urls={selectedGalleryUrls}
+              title={selectedEvent.title}
+              onOpenLightbox={(index) => setLightbox({ source: 'gallery', index })}
+            />
+
+            {/* Cuadrícula de artistas invitados */}
             {selectedGuestImages.length > 0 && (
               <div className="space-y-2">
                 <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
@@ -602,7 +767,7 @@ export function Events() {
                     <button
                       key={`${guest.url}-${idx}`}
                       type="button"
-                      onClick={() => setLightboxIndex(idx)}
+                      onClick={() => setLightbox({ source: 'guests', index: idx })}
                       className="group overflow-hidden rounded-xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
                     >
                       <div className="overflow-hidden bg-neutral-950">
@@ -624,29 +789,30 @@ export function Events() {
         )}
       </Modal>
 
-      {activeGuest && (
+      {activeLightboxItem && (
         <div
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-black/90 p-4 backdrop-blur-sm"
-          onClick={() => setLightboxIndex(null)}
+          onClick={() => setLightbox(null)}
         >
           <button
             type="button"
-            onClick={() => setLightboxIndex(null)}
+            onClick={() => setLightbox(null)}
             aria-label="Cerrar imagen"
             className="absolute top-4 right-4 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/25"
           >
             <X className="h-6 w-6" />
           </button>
 
-          {selectedGuestImages.length > 1 && (
+          {lightboxItems.length > 1 && (
             <>
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
-                  setLightboxIndex(
-                    (prev) => (prev - 1 + selectedGuestImages.length) % selectedGuestImages.length
-                  )
+                  setLightbox((prev) => ({
+                    ...prev,
+                    index: (prev.index - 1 + lightboxItems.length) % lightboxItems.length,
+                  }))
                 }}
                 aria-label="Imagen anterior"
                 className="absolute left-3 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/25 sm:left-6"
@@ -658,7 +824,10 @@ export function Events() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
-                  setLightboxIndex((prev) => (prev + 1) % selectedGuestImages.length)
+                  setLightbox((prev) => ({
+                    ...prev,
+                    index: (prev.index + 1) % lightboxItems.length,
+                  }))
                 }}
                 aria-label="Siguiente imagen"
                 className="absolute right-3 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/25 sm:right-6"
@@ -669,8 +838,8 @@ export function Events() {
           )}
 
           <img
-            src={activeGuest.url}
-            alt={activeGuest.name}
+            src={activeLightboxItem.url}
+            alt={activeLightboxItem.label}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[82vh] max-w-[92vw] rounded-xl object-contain"
           />
@@ -679,7 +848,7 @@ export function Events() {
             onClick={(e) => e.stopPropagation()}
             className="font-display text-base font-bold text-white"
           >
-            {activeGuest.name}
+            {activeLightboxItem.label}
           </p>
         </div>
       )}
