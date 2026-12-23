@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Users, ExternalLink, Facebook, Disc3 } from 'lucide-react'
+import { Users, ExternalLink, Disc3 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 import { InstagramIcon, SpotifyIcon, YoutubeIcon } from '../../components/common/BrandIcons'
+
+function FacebookIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.6c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.8V22h3.2z" />
+    </svg>
+  );
+}
+
 
 function normalizeUrl(value, type) {
   if (!value || typeof value !== 'string') return null
@@ -211,7 +220,7 @@ export function Crew() {
                         aria-label={`Facebook de ${member.name}`}
                         className="rounded-lg border border-neutral-200 p-2 text-blue-600 transition hover:border-blue-600 hover:bg-blue-50 dark:border-neutral-700 dark:text-blue-400 dark:hover:border-blue-400 dark:hover:bg-blue-950/40"
                       >
-                        <Facebook className="h-4 w-4" />
+                        <FacebookIcon className="h-4 w-4" />
                       </a>
                     )}
                   </div>
@@ -318,7 +327,7 @@ export function Crew() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 px-4 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900/60 dark:text-blue-400 dark:hover:bg-blue-950/40"
                 >
-                  <Facebook className="h-3.5 w-3.5" />
+                  <FacebookIcon className="h-3.5 w-3.5" />
                   Facebook
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>

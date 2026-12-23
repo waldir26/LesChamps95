@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, User, Youtube, Facebook, Disc3 } from 'lucide-react'
+import { Plus, Pencil, Trash2, User, Disc3 } from 'lucide-react'
+import { YoutubeIcon } from "../../components/common/BrandIcons";
+
+function FacebookIcon({ className = "h-4 w-4" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.6c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.8V22h3.2z" />
+    </svg>
+  );
+}
+
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 import { ImageUploadField } from '../../components/admin/ImageUploadField'
@@ -243,13 +253,13 @@ export function AdminCrew() {
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {member.youtube_url && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
-                          <Youtube className="h-3 w-3" />
+                          <YoutubeIcon className="h-3 w-3" />
                           YT
                         </span>
                       )}
                       {member.facebook_url && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
-                          <Facebook className="h-3 w-3" />
+                          <FacebookIcon className="h-3 w-3" />
                           FB
                         </span>
                       )}
@@ -375,7 +385,7 @@ export function AdminCrew() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                <Youtube className="h-3.5 w-3.5 text-red-600" />
+                <YoutubeIcon className="h-3.5 w-3.5 text-red-600" />
                 YouTube (canal)
               </label>
               <input
@@ -389,7 +399,7 @@ export function AdminCrew() {
 
             <div>
               <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                <Facebook className="h-3.5 w-3.5 text-blue-600" />
+                <FacebookIcon className="h-3.5 w-3.5 text-blue-600" />
                 Facebook (página)
               </label>
               <input
