@@ -70,6 +70,63 @@ function createDiscFallbackTexture(title = 'CD') {
   return tex
 }
 
+function createDiscDataBackTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+
+  if (ctx) {
+    const cx = 256
+    const cy = 256
+
+    const conic = ctx.createConicGradient(0.2, cx, cy)
+    conic.addColorStop(0.0, '#cfe9e4')
+    conic.addColorStop(0.18, '#e8dff5')
+    conic.addColorStop(0.36, '#d9ece7')
+    conic.addColorStop(0.55, '#f6e7d8')
+    conic.addColorStop(0.76, '#cfdbe8')
+    conic.addColorStop(1.0, '#cfe9e4')
+
+    ctx.fillStyle = conic
+    ctx.beginPath()
+    ctx.arc(cx, cy, 256, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Surcos concéntricos suaves de superficie óptica
+    for (let r = 98; r < 248; r += 6) {
+      ctx.strokeStyle =
+        r % 12 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(90,105,115,0.08)'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.arc(cx, cy, r, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+
+    // Aro central clásico de CD
+    ctx.fillStyle = '#e5e7eb'
+    ctx.beginPath()
+    ctx.arc(cx, cy, 108, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.strokeStyle = '#3f3f46'
+    ctx.lineWidth = 7
+    ctx.beginPath()
+    ctx.arc(cx, cy, 105, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.fillStyle = '#18181b'
+    ctx.beginPath()
+    ctx.arc(cx, cy, 56, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
 function loadImageTexture(url, fallbackLabel, fallbackUrl) {
   const targetUrl = url || fallbackUrl
   if (!targetUrl) return createFallbackTexture(fallbackLabel)
@@ -101,23 +158,14 @@ function createStudioEnvTexture(renderer) {
   return rt
 }
 
-function normalizeDiscGeometry(outerR, innerR, depth) {
+function createDiscFaceGeometry(outerR, innerR) {
   const shape = new THREE.Shape()
   shape.absarc(0, 0, outerR, 0, Math.PI * 2, false)
   const hole = new THREE.Path()
   hole.absarc(0, 0, innerR, 0, Math.PI * 2, true)
   shape.holes.push(hole)
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: 0.004,
-    bevelSize: 0.004,
-    bevelSegments: 2,
-    curveSegments: 72,
-  })
-  geo.center()
-
+  const geo = new THREE.ShapeGeometry(shape, 72)
   const pos = geo.attributes.position
   const uv = geo.attributes.uv
   for (let i = 0; i < pos.count; i += 1) {
@@ -209,7 +257,6 @@ export function CdJewelCase3D({
     const trayDepth = 0.15
     const lidDepth = 0.05
 
-    // Piso receptora de sombra suave
     const floorGeo = new THREE.PlaneGeometry(14, 14)
     const floorMat = new THREE.ShadowMaterial({ opacity: 0.36 })
     const floorMesh = new THREE.Mesh(floorGeo, floorMat)
@@ -218,7 +265,6 @@ export function CdJewelCase3D({
     floorMesh.receiveShadow = true
     scene.add(floorMesh)
 
-    // Acrílico realista de borde fino
     const acrylicEdgeMat = new THREE.MeshPhysicalMaterial({
       color: 0xd4d4d8,
       transparent: true,
@@ -260,6 +306,7 @@ export function CdJewelCase3D({
     const rearTex = loadImageTexture(trayUrl, 'PORTADA TRASERA', backUrl || coverUrl)
 
     const discFallbackTex = createDiscFallbackTexture(title)
+    const discBackTex = createDiscDataBackTexture()
     let loadedDiscTex = null
     if (discUrl) {
       const loader = new THREE.TextureLoader()
@@ -267,8 +314,8 @@ export function CdJewelCase3D({
       loadedDiscTex = loader.load(
         discUrl,
         () => {
-          discMat.map = loadedDiscTex
-          discMat.needsUpdate = true
+          discFrontMat.map = loadedDiscTex
+          discFrontMat.needsUpdate = true
         },
         undefined,
         () => {}
@@ -299,14 +346,12 @@ export function CdJewelCase3D({
     backPlate.receiveShadow = true
     trayGroup.add(backPlate)
 
-    // Lomo izquierdo sólido (estilo referencia)
     const spineGeo = new THREE.BoxGeometry(spineWidth, caseHeight + 0.02, trayDepth + 0.04)
     const spineMesh = new THREE.Mesh(spineGeo, spineMat)
     spineMesh.position.set(-caseWidth / 2 + spineWidth / 2 - 0.02, 0, -trayDepth / 2 + 0.01)
     spineMesh.castShadow = true
     trayGroup.add(spineMesh)
 
-    // Bordes finos superior e inferior del estuche
     const hRailGeo = new THREE.BoxGeometry(caseWidth + 0.05, railThick, trayDepth + 0.08)
     const topRail = new THREE.Mesh(hRailGeo, acrylicEdgeMat)
     topRail.position.set(0, caseHeight / 2 + 0.005, -trayDepth / 2 + 0.02)
@@ -316,7 +361,6 @@ export function CdJewelCase3D({
     bottomRail.position.set(0, -caseHeight / 2 - 0.005, -trayDepth / 2 + 0.02)
     trayGroup.add(bottomRail)
 
-    // Anillo y hub del disco
     const wellRingGeo = new THREE.RingGeometry(0.95, 1.02, 64)
     const wellRing = new THREE.Mesh(wellRingGeo, hubMat)
     wellRing.position.set(0.08, 0, 0.006)
@@ -328,22 +372,46 @@ export function CdJewelCase3D({
     hubMesh.position.set(0.08, 0, 0.025)
     trayGroup.add(hubMesh)
 
-    // --- DISCO CD ---
+    // --- DISCO CD (frente con arte + reverso iridiscente real) ---
     const discGroup = new THREE.Group()
     discGroup.position.set(0.08, 0, 0.05)
     trayGroup.add(discGroup)
 
-    const discGeo = normalizeDiscGeometry(0.94, 0.17, 0.022)
-    const discMat = new THREE.MeshPhysicalMaterial({
+    const discFaceGeo = createDiscFaceGeometry(0.94, 0.17)
+    const discFrontMat = new THREE.MeshPhysicalMaterial({
       map: discFallbackTex,
       roughness: 0.2,
-      metalness: 0.68,
+      metalness: 0.55,
       clearcoat: 0.6,
       clearcoatRoughness: 0.15,
     })
-    const discMesh = new THREE.Mesh(discGeo, discMat)
-    discMesh.castShadow = true
-    discGroup.add(discMesh)
+    const discFrontMesh = new THREE.Mesh(discFaceGeo, discFrontMat)
+    discFrontMesh.position.z = 0.012
+    discFrontMesh.castShadow = true
+    discGroup.add(discFrontMesh)
+
+    const discBackMat = new THREE.MeshPhysicalMaterial({
+      map: discBackTex,
+      roughness: 0.14,
+      metalness: 0.88,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+    })
+    const discBackMesh = new THREE.Mesh(discFaceGeo, discBackMat)
+    discBackMesh.rotation.y = Math.PI
+    discBackMesh.position.z = -0.012
+    discBackMesh.castShadow = true
+    discGroup.add(discBackMesh)
+
+    const discRimGeo = new THREE.CylinderGeometry(0.94, 0.94, 0.024, 72, 1, true)
+    discRimGeo.rotateX(Math.PI / 2)
+    const discRimMat = new THREE.MeshStandardMaterial({
+      color: 0xd4d4d8,
+      roughness: 0.25,
+      metalness: 0.8,
+    })
+    const discRimMesh = new THREE.Mesh(discRimGeo, discRimMat)
+    discGroup.add(discRimMesh)
 
     // --- TAPA FRONTAL ABATIBLE ---
     const lidPivot = new THREE.Group()
@@ -369,7 +437,6 @@ export function CdJewelCase3D({
     backArtMesh.position.set(artW / 2, 0, -0.003)
     lidPivot.add(backArtMesh)
 
-    // Película de brillo sutil sobre el frente (no tapa el diseño)
     const glossMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       transparent: true,
@@ -383,7 +450,6 @@ export function CdJewelCase3D({
     glossMesh.position.set(artW / 2, 0, lidDepth + 0.007)
     lidPivot.add(glossMesh)
 
-    // Marco acrílico fino alrededor de la tapa
     const lidBorderGeo = new THREE.BoxGeometry(artW + 0.02, railThick * 0.85, lidDepth + 0.015)
     const lidTop = new THREE.Mesh(lidBorderGeo, acrylicEdgeMat)
     lidTop.position.set(artW / 2, artH / 2 + 0.005, lidDepth / 2)
@@ -398,7 +464,6 @@ export function CdJewelCase3D({
     lidRight.position.set(artW + 0.01, 0, lidDepth / 2)
     lidPivot.add(lidRight)
 
-    // 3 pestañas/clips en el borde derecho como el jewel case real
     const clipGeo = new THREE.BoxGeometry(0.055, 0.24, lidDepth + 0.025)
     ;[-0.72, 0, 0.72].forEach((yPos) => {
       const clip = new THREE.Mesh(clipGeo, clipMat)
@@ -457,7 +522,8 @@ export function CdJewelCase3D({
       hRailGeo.dispose()
       wellRingGeo.dispose()
       hubGeo.dispose()
-      discGeo.dispose()
+      discFaceGeo.dispose()
+      discRimGeo.dispose()
       artGeo.dispose()
       lidBorderGeo.dispose()
       lidRightGeo.dispose()
@@ -473,12 +539,15 @@ export function CdJewelCase3D({
       spineMat.dispose()
       trayInnerMat.dispose()
       hubMat.dispose()
-      discMat.dispose()
+      discFrontMat.dispose()
+      discBackMat.dispose()
+      discRimMat.dispose()
 
       coverTex.dispose()
       backTex.dispose()
       rearTex.dispose()
       discFallbackTex.dispose()
+      discBackTex.dispose()
       if (loadedDiscTex) loadedDiscTex.dispose()
 
       envRT.dispose()
