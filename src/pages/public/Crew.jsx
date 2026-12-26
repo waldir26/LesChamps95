@@ -108,107 +108,124 @@ function getSpotifyEmbedUrl(rawUrl) {
   return null
 }
 
-function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
+function CrewCard({ member, onSelect, ig, sp, yt, fb }) {
   return (
-    <article className="relative flex h-44 min-w-0 items-center overflow-visible rounded-3xl border border-white/10 bg-gradient-to-br from-neutral-950 via-neutral-900 to-zinc-900 pr-4 pl-36 text-white shadow-[0_14px_30px_rgba(0,0,0,0.45)] transition-transform duration-150 active:scale-[0.99] sm:h-48 sm:pl-44">
+    <article className="group relative flex h-48 min-w-0 items-stretch overflow-hidden rounded-[26px] border border-white/15 bg-[#090b0f] text-white shadow-[0_24px_50px_rgba(0,0,0,0.65)] transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_28px_60px_rgba(0,0,0,0.85)] sm:h-52">
       <style>{`
-        @keyframes crewReflectionShift {
+        @keyframes crewSilverSweep {
           0% {
-            background-position: 0% 20%, 100% 80%;
+            transform: translateY(-140%);
           }
-          50% {
-            background-position: 100% 75%, 0% 25%;
+          55%, 100% {
+            transform: translateY(260%);
           }
-          100% {
-            background-position: 0% 20%, 100% 80%;
+        }
+        @keyframes crewCardGloss {
+          0% {
+            transform: translateX(-180%) skewX(-22deg);
+            opacity: 0;
+          }
+          18% {
+            opacity: 0.9;
+          }
+          55% {
+            transform: translateX(310%) skewX(-22deg);
+            opacity: 0.9;
+          }
+          70%, 100% {
+            transform: translateX(310%) skewX(-22deg);
+            opacity: 0;
           }
         }
       `}</style>
 
-      {/* Reflejo continuo sin huecos ni bordes (animado por background-position) */}
+      {/* Reflejo diagonal automático continuo */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-3xl"
-        style={{
-          backgroundImage: [
-            'radial-gradient(360px circle at var(--gx, 25%) var(--gy, 25%), rgba(125, 211, 252, 0.24), transparent 62%)',
-            'linear-gradient(125deg, transparent 28%, rgba(186, 230, 253, 0.11) 46%, rgba(167, 139, 250, 0.08) 54%, transparent 72%)',
-          ].join(', '),
-          backgroundSize: '180% 180%, 240% 240%',
-          animation: 'crewReflectionShift 10s ease-in-out infinite',
-        }}
+        className="pointer-events-none absolute inset-y-0 left-0 z-30 w-28 bg-gradient-to-r from-transparent via-white/[0.09] to-transparent"
+        style={{ animation: 'crewCardGloss 5.2s ease-in-out infinite' }}
       />
 
-      {/* Marco uniforme: anclado abajo y sobresaliendo arriba por defecto */}
+      {/* Columna izquierda: retrato limpio a sangre con fusión suave hacia el panel */}
       <button
         type="button"
         onClick={() => onSelect(member)}
-        className="pointer-events-auto absolute bottom-0 left-2 z-10 h-[138%] w-32 overflow-visible focus:outline-none sm:left-3 sm:h-[144%] sm:w-40"
+        className="relative z-10 h-full w-40 shrink-0 overflow-hidden bg-neutral-950 focus:outline-none sm:w-44"
         aria-label={`Ver perfil de ${member.name}`}
       >
         {member.photo_url ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-3 bottom-0 h-14 rounded-full bg-sky-400/15 blur-2xl"
-            />
-            <img
-              src={member.photo_url}
-              alt={member.name}
-              className="h-full w-full origin-bottom scale-[1.12] object-contain object-bottom drop-shadow-[0_14px_20px_rgba(0,0,0,0.8)]"
-            />
-          </>
+          <img
+            src={member.photo_url}
+            alt={member.name}
+            decoding="async"
+            className="h-full w-full object-cover object-top [image-rendering:auto]"
+          />
         ) : (
-          <div className="flex h-full w-full items-center justify-center rounded-2xl bg-neutral-800 text-neutral-400">
+          <div className="flex h-full w-full items-center justify-center bg-neutral-900 text-neutral-500">
             <Users className="h-9 w-9" />
           </div>
         )}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#0b0e14] via-[#0b0e14]/45 to-transparent"
+        />
       </button>
 
-      {/* Info + siluetas sociales */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between">
+      {/* Separador arquitectónico: doble trazo metálico + destello + rombo central */}
+      <div
+        aria-hidden="true"
+        className="relative z-20 flex w-6 shrink-0 items-center justify-center"
+      >
+        <div className="relative flex h-[84%] items-center gap-[3px]">
+          <span className="h-full w-[1px] bg-gradient-to-b from-transparent via-white/35 to-transparent" />
+          <span className="relative h-full w-[1.5px] overflow-hidden bg-gradient-to-b from-transparent via-zinc-200/75 to-transparent">
+            <span
+              className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-transparent via-white to-transparent"
+              style={{ animation: 'crewSilverSweep 4.2s ease-in-out infinite' }}
+            />
+          </span>
+          <span className="h-full w-[1px] bg-gradient-to-b from-transparent via-white/20 to-transparent" />
+        </div>
+
+        <span className="absolute h-2.5 w-2.5 rotate-45 border border-white/75 bg-[#090b0f] shadow-[0_0_12px_rgba(255,255,255,0.45)] transition-transform duration-300 group-hover:scale-125 group-hover:border-white" />
+      </div>
+
+      {/* Columna derecha: identidad editorial + barra inferior integrada */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between bg-gradient-to-b from-[#11151d] via-[#0d1017] to-[#080a0e] pt-4 pr-4 pb-3 pl-2 sm:pt-5 sm:pr-5 sm:pb-3.5">
         <button
           type="button"
           onClick={() => onSelect(member)}
-          className="text-left focus:outline-none"
+          className="min-w-0 text-left focus:outline-none"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
-            {member.role && (
-              <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-neutral-200">
-                {member.role}
-              </span>
-            )}
-            {hasTrack && (
-              <span
-                title={member.featured_track_title || 'Tema destacado'}
-                className="inline-flex items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/15 px-2 py-0.5 text-[10px] font-bold text-sky-200"
-              >
-                <Disc3 className="h-3 w-3" />
-                Track
-              </span>
-            )}
-          </div>
+          {member.role && (
+            <span className="inline-block text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-300">
+              {member.role}
+            </span>
+          )}
 
-          <h2 className="font-display mt-2 truncate text-xl font-black tracking-tight text-white">
+          <h2
+            className="mt-2 truncate text-2xl leading-none tracking-tight text-white sm:text-[26px]"
+            style={{ fontFamily: '"Yatra One", var(--font-display, sans-serif)' }}
+          >
             {member.name}
           </h2>
 
           {member.bio && (
-            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-neutral-300">
+            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-zinc-400">
               {member.bio}
             </p>
           )}
         </button>
 
         {(ig || sp || yt || fb) && (
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 backdrop-blur-md">
             {ig && (
               <a
                 href={ig}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Instagram de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E1306C]/70 bg-black/45 text-[#ff5c93] transition active:scale-90"
+                className="flex h-8 flex-1 items-center justify-center rounded-xl text-[#ff5c93] transition hover:bg-white/[0.08] active:scale-95"
               >
                 <InstagramOutlineIcon className="h-4 w-4" />
               </a>
@@ -219,7 +236,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Spotify de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1DB954]/70 bg-black/45 text-[#1ed760] transition active:scale-90"
+                className="flex h-8 flex-1 items-center justify-center rounded-xl text-[#1ed760] transition hover:bg-white/[0.08] active:scale-95"
               >
                 <SpotifyOutlineIcon className="h-4 w-4" />
               </a>
@@ -230,7 +247,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`YouTube de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#FF0000]/70 bg-black/45 text-[#ff5252] transition active:scale-90"
+                className="flex h-8 flex-1 items-center justify-center rounded-xl text-[#ff5252] transition hover:bg-white/[0.08] active:scale-95"
               >
                 <YoutubeOutlineIcon className="h-4 w-4" />
               </a>
@@ -241,7 +258,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Facebook de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1877F2]/70 bg-black/45 text-[#4ea2ff] transition active:scale-90"
+                className="flex h-8 flex-1 items-center justify-center rounded-xl text-[#4ea2ff] transition hover:bg-white/[0.08] active:scale-95"
               >
                 <FacebookOutlineIcon className="h-4 w-4" />
               </a>
@@ -306,10 +323,12 @@ export function Crew() {
     selectedTrackType === 'spotify' ? getSpotifyEmbedUrl(selectedTrackUrl) : null
 
   return (
-    <div className="space-y-6 overflow-visible pb-28">
-      {/* Encabezado limpio sin conteo */}
+    <div className="space-y-6 pb-20">
       <section className="space-y-1">
-        <h1 className="font-display text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl dark:text-white">
+        <h1
+          className="text-3xl tracking-tight text-neutral-950 sm:text-4xl dark:text-white"
+          style={{ fontFamily: '"Yatra One", var(--font-display, sans-serif)' }}
+        >
           La Crew
         </h1>
         <p className="max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
@@ -333,13 +352,12 @@ export function Crew() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-y-12 overflow-visible pt-14 md:grid-cols-2 md:gap-x-8 md:gap-y-16 md:pt-16 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
           {members.map((member) => {
             const ig = normalizeUrl(member.instagram, 'instagram')
             const sp = normalizeUrl(member.spotify_url || member.spotify, 'spotify')
             const yt = normalizeUrl(member.youtube_url || member.youtube, 'youtube')
             const fb = normalizeUrl(member.facebook_url || member.facebook, 'facebook')
-            const hasTrack = Boolean((member.featured_track_url || '').trim())
 
             return (
               <CrewCard
@@ -350,14 +368,12 @@ export function Crew() {
                 sp={sp}
                 yt={yt}
                 fb={fb}
-                hasTrack={hasTrack}
               />
             )
           })}
         </div>
       )}
 
-      {/* Modal de detalle del integrante */}
       <Modal
         isOpen={Boolean(selectedMember)}
         onClose={() => setSelectedMember(null)}
@@ -369,6 +385,7 @@ export function Crew() {
               <img
                 src={selectedDetailPhoto}
                 alt={selectedMember.name}
+                decoding="async"
                 className="aspect-square max-h-80 w-full rounded-xl bg-neutral-100 object-cover object-top dark:bg-neutral-950"
               />
             )}
