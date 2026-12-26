@@ -162,10 +162,7 @@ function CrewCard({ member, index, onSelect, ig, sp, yt, fb }) {
             </span>
           )}
 
-          <h2
-            className="mt-2 truncate text-2xl leading-none tracking-tight text-white sm:text-[26px]"
-            style={{ fontFamily: '"Yatra One", var(--font-display, sans-serif)' }}
-          >
+          <h2 className="font-display mt-2 truncate text-2xl font-black leading-none tracking-tight text-white sm:text-[26px]">
             {member.name}
           </h2>
 
@@ -320,10 +317,7 @@ export function Crew() {
       `}</style>
 
       <section className="space-y-1">
-        <h1
-          className="text-3xl tracking-tight text-neutral-950 sm:text-4xl dark:text-white"
-          style={{ fontFamily: '"Yatra One", var(--font-display, sans-serif)' }}
-        >
+        <h1 className="font-display text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl dark:text-white">
           La Crew
         </h1>
         <p className="max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
