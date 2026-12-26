@@ -96,14 +96,14 @@ export function Home() {
           alt={`${crewName} — colectivo de hip-hop / rap de El Salvador`}
           decoding="async"
           fetchPriority="high"
-          className="h-[420px] w-full object-cover object-center sm:h-[500px]"
+          className="block h-auto w-full object-contain sm:h-[500px] sm:object-cover sm:object-center"
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/20"
+          className="hidden sm:block sm:absolute sm:inset-0 sm:bg-gradient-to-t sm:from-neutral-950 sm:via-neutral-950/60 sm:to-neutral-950/20"
         />
 
-        <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10">
+        <div className="p-5 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-10">
           <div className="max-w-2xl space-y-4">
             <h1 className="sr-only">{crewName}</h1>
 
