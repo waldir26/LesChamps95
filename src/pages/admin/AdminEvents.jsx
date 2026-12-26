@@ -7,11 +7,13 @@ import {
   Clock,
   MapPin,
   Star,
+  Award,
   ExternalLink,
   Images,
   Ticket,
   Mic2,
   X,
+  GalleryHorizontalEnd,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
@@ -26,10 +28,12 @@ const EMPTY_FORM = {
   maps_url: '',
   ticket_url: '',
   guest_images: [],
+  gallery_urls: [],
   type: 'propio',
   description: '',
   flyer_url: '',
   is_featured: false,
+  is_milestone: false,
   opener_artist: '',
   opener_format: 'colectivo',
   opener_member: '',
@@ -69,6 +73,37 @@ function normalizeScopeLabel(raw) {
   if (raw === 'local') return 'El Salvador'
   if (raw === 'internacional') return 'Internacional'
   return (raw || '').trim()
+}
+
+function normalizeUrlList(raw) {
+  if (!raw) return []
+
+  let list = raw
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      list = JSON.parse(raw)
+    } catch {
+      list = raw
+        .split(/[\n,]+/)
+        .map((u) => u.trim())
+        .filter((u) => /^https?:\/\//i.test(u))
+    }
+  }
+
+  if (!Array.isArray(list)) return []
+
+  const seen = new Set()
+  const urls = []
+  list.forEach((entry) => {
+    const url =
+      typeof entry === 'string'
+        ? entry.trim()
+        : String(entry?.url || entry?.image_url || '').trim()
+    if (!url || seen.has(url)) return
+    seen.add(url)
+    urls.push(url)
+  })
+  return urls
 }
 
 function normalizeGuestItems(raw) {
@@ -126,6 +161,7 @@ export function AdminEvents() {
   const [deleting, setDeleting] = useState(false)
 
   const isFormPast = isPastDate(form.date)
+  const showOpenerFields = Boolean(form.is_milestone || form.is_featured)
 
   const fetchEvents = useCallback(async () => {
     const { data, error: fetchError } = await supabase
@@ -186,10 +222,12 @@ export function AdminEvents() {
       maps_url: eventItem.maps_url || '',
       ticket_url: eventItem.ticket_url || '',
       guest_images: normalizeGuestItems(eventItem.guest_images),
+      gallery_urls: normalizeUrlList(eventItem.gallery_urls),
       type: eventItem.type || eventItem.event_type || 'propio',
       description: eventItem.description || '',
       flyer_url: eventItem.flyer_url || '',
       is_featured: Boolean(eventItem.is_featured),
+      is_milestone: Boolean(eventItem.is_milestone),
       opener_artist: eventItem.opener_artist || '',
       opener_format: eventItem.opener_format === 'individual' ? 'individual' : 'colectivo',
       opener_member: eventItem.opener_member || '',
@@ -207,9 +245,7 @@ export function AdminEvents() {
   function handleGuestImagesChange(nextUrls) {
     setForm((prev) => {
       const prevMap = new Map(prev.guest_images.map((item) => [item.url, item.name]))
-      const cleanUrls = Array.from(
-        new Set((nextUrls || []).map((u) => String(u || '').trim()).filter(Boolean))
-      )
+      const cleanUrls = normalizeUrlList(nextUrls)
       const merged = cleanUrls.map((url, idx) => ({
         url,
         name: prevMap.get(url) || `Artista ${idx + 1}`,
@@ -233,6 +269,20 @@ export function AdminEvents() {
     }))
   }
 
+  function handleGalleryChange(nextUrls) {
+    setForm((prev) => ({
+      ...prev,
+      gallery_urls: normalizeUrlList(nextUrls),
+    }))
+  }
+
+  function handleRemoveGalleryPhoto(index) {
+    setForm((prev) => ({
+      ...prev,
+      gallery_urls: prev.gallery_urls.filter((_, idx) => idx !== index),
+    }))
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     setSaving(true)
@@ -247,7 +297,11 @@ export function AdminEvents() {
       url: item.url,
       name: item.name.trim() || `Artista ${idx + 1}`,
     }))
-    const openerArtist = form.is_featured ? form.opener_artist.trim() || null : null
+    const galleryUrls = normalizeUrlList(form.gallery_urls)
+    const isMilestone = Boolean(form.is_milestone)
+    const isFeatured = Boolean(form.is_featured)
+    const openerArtist =
+      isMilestone || isFeatured ? form.opener_artist.trim() || null : null
 
     const payload = {
       title: form.title.trim(),
@@ -258,11 +312,13 @@ export function AdminEvents() {
       maps_url: form.maps_url.trim() || null,
       ticket_url: ticketUrl,
       guest_images: guestImages,
+      gallery_urls: galleryUrls,
       type: eventType,
       event_type: eventType,
       description: form.description.trim() || null,
       flyer_url: form.flyer_url.trim() || null,
-      is_featured: form.is_featured,
+      is_featured: isFeatured,
+      is_milestone: isMilestone,
       opener_artist: openerArtist,
       opener_format: openerArtist ? form.opener_format : 'colectivo',
       opener_member:
@@ -314,7 +370,7 @@ export function AdminEvents() {
             Eventos
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Administra shows, aperturas destacadas, fotos de invitados y ubicación.
+            Administra shows, hitos históricos, curaduría destacada, carrusel y ubicación.
           </p>
         </div>
 
@@ -352,7 +408,8 @@ export function AdminEvents() {
             const displayDate = eventItem.date || eventItem.event_date || ''
             const displayTime = eventItem.time_label || eventItem.event_time || ''
             const guestPhotos = normalizeGuestItems(eventItem.guest_images)
-            const hasOpener = Boolean(eventItem.is_featured && eventItem.opener_artist)
+            const galleryPhotos = normalizeUrlList(eventItem.gallery_urls)
+            const hasOpener = Boolean((eventItem.opener_artist || '').trim())
             const scopeText = normalizeScopeLabel(eventItem.opener_scope)
             const eventIsPast = isPastDate(displayDate)
             const formatText =
@@ -387,6 +444,12 @@ export function AdminEvents() {
                       <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                         {kind === 'invitado' ? 'Invitado' : 'Propio'}
                       </span>
+                      {eventItem.is_milestone && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
+                          <Award className="h-3 w-3" />
+                          Hito
+                        </span>
+                      )}
                       {eventItem.is_featured && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                           <Star className="h-3 w-3 fill-current" />
@@ -394,7 +457,7 @@ export function AdminEvents() {
                         </span>
                       )}
                       {hasOpener && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                           <Mic2 className="h-3 w-3" />
                           {formatText}
                           {scopeText ? ` · ${scopeText}` : ''}
@@ -404,6 +467,12 @@ export function AdminEvents() {
                         <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                           <Images className="h-3 w-3" />
                           {guestPhotos.length} invitados
+                        </span>
+                      )}
+                      {galleryPhotos.length > 0 && (
+                        <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                          <GalleryHorizontalEnd className="h-3 w-3" />
+                          {galleryPhotos.length} fotos
                         </span>
                       )}
                     </div>
@@ -672,20 +741,88 @@ export function AdminEvents() {
             </div>
           )}
 
-          <div className="space-y-3 rounded-xl border border-neutral-200 p-3.5 dark:border-neutral-800">
-            <label className="flex cursor-pointer items-center gap-2.5">
-              <input
-                type="checkbox"
-                checked={form.is_featured}
-                onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
-                className="h-4 w-4 rounded accent-neutral-950 dark:accent-white"
-              />
-              <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Marcar como evento destacado / hito
-              </span>
-            </label>
+          {/* Galería en carrusel (independiente de artistas invitados) */}
+          <div className="space-y-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <GalleryHorizontalEnd className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="text-xs font-bold text-neutral-900 dark:text-white">
+                  Galería carrusel del evento (recap / fotos)
+                </span>
+              </div>
+              {form.gallery_urls.length > 0 && (
+                <span className="font-mono-num rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
+                  {form.gallery_urls.length} fotos
+                </span>
+              )}
+            </div>
 
-            {form.is_featured && (
+            <ImageUploadField
+              label="Subir fotos al carrusel (opcional)"
+              folder="events/gallery"
+              multiple
+              values={form.gallery_urls}
+              onChangeMultiple={handleGalleryChange}
+            />
+
+            {form.gallery_urls.length > 0 && (
+              <div className="flex snap-x gap-2.5 overflow-x-auto pb-2">
+                {form.gallery_urls.map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className="relative h-28 w-44 shrink-0 snap-start overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 dark:border-neutral-700"
+                  >
+                    <img
+                      src={url}
+                      alt={`Slide ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="font-mono-num absolute bottom-1.5 left-1.5 rounded bg-neutral-950/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {idx + 1}/{form.gallery_urls.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGalleryPhoto(idx)}
+                      aria-label={`Quitar foto ${idx + 1} del carrusel`}
+                      className="absolute top-1.5 right-1.5 rounded-full bg-red-600 p-1 text-white shadow transition hover:bg-red-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Clasificación independiente: Hito/apertura vs Destacado */}
+          <div className="space-y-3 rounded-xl border border-neutral-200 p-3.5 dark:border-neutral-800">
+            <div className="space-y-2.5">
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={form.is_milestone}
+                  onChange={(e) => setForm({ ...form, is_milestone: e.target.checked })}
+                  className="h-4 w-4 rounded accent-neutral-950 dark:accent-white"
+                />
+                <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Marcar como hito / apertura histórica
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={form.is_featured}
+                  onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
+                  className="h-4 w-4 rounded accent-neutral-950 dark:accent-white"
+                />
+                <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                  Destacar (curaduría especial)
+                </span>
+              </label>
+            </div>
+
+            {showOpenerFields && (
               <div className="space-y-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
