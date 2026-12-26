@@ -54,6 +54,66 @@ function getProductImages(item) {
   return Array.from(new Set(urls))
 }
 
+function collectMerchMediaUrls(item) {
+  if (!item) return []
+  const urls = [...getProductImages(item)]
+  for (const field of ['cd_cover_url', 'cd_back_url', 'cd_disc_url', 'cd_tray_url']) {
+    const val = typeof item[field] === 'string' ? item[field].trim() : ''
+    if (val) urls.push(val)
+  }
+  return Array.from(new Set(urls))
+}
+
+function parseStorageRef(url) {
+  if (!url || typeof url !== 'string') return null
+
+  try {
+    const parsed = new URL(url)
+    const markers = [
+      '/storage/v1/object/public/',
+      '/storage/v1/object/sign/',
+      '/storage/v1/render/image/public/',
+    ]
+
+    for (const marker of markers) {
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        const rest = parsed.pathname.slice(idx + marker.length)
+        const slashIdx = rest.indexOf('/')
+        if (slashIdx > 0) {
+          return {
+            bucket: rest.slice(0, slashIdx),
+            path: decodeURIComponent(rest.slice(slashIdx + 1)),
+          }
+        }
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+async function removeStorageUrls(urls = [], protectedUrls = new Set()) {
+  const byBucket = new Map()
+
+  for (const url of urls) {
+    if (!url || protectedUrls.has(url)) continue
+    const ref = parseStorageRef(url)
+    if (!ref?.bucket || !ref?.path) continue
+    if (!byBucket.has(ref.bucket)) byBucket.set(ref.bucket, new Set())
+    byBucket.get(ref.bucket).add(ref.path)
+  }
+
+  for (const [bucket, pathsSet] of byBucket.entries()) {
+    const paths = Array.from(pathsSet)
+    if (paths.length > 0) {
+      await supabase.storage.from(bucket).remove(paths)
+    }
+  }
+}
+
 function normalizeSizesForInput(sizes) {
   if (Array.isArray(sizes)) {
     return sizes.map((s) => String(s).trim()).filter(Boolean).join(', ')
@@ -101,6 +161,7 @@ export function AdminMerch() {
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [originalMediaUrls, setOriginalMediaUrls] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
@@ -158,6 +219,7 @@ export function AdminMerch() {
 
   function openCreate() {
     setEditingId(null)
+    setOriginalMediaUrls([])
     setForm(EMPTY_FORM)
     setIsFormOpen(true)
   }
@@ -170,6 +232,7 @@ export function AdminMerch() {
     const categoryText = item.category || ''
 
     setEditingId(item.id)
+    setOriginalMediaUrls(collectMerchMediaUrls(item))
     setForm({
       name: item.name || '',
       category: categoryText,
@@ -192,6 +255,7 @@ export function AdminMerch() {
   function closeForm() {
     setIsFormOpen(false)
     setEditingId(null)
+    setOriginalMediaUrls([])
     setForm(EMPTY_FORM)
   }
 
@@ -262,6 +326,17 @@ export function AdminMerch() {
       return
     }
 
+    if (editingId) {
+      const keepUrls = new Set(collectMerchMediaUrls(payload))
+      for (const it of items) {
+        if (it.id === editingId) continue
+        for (const url of collectMerchMediaUrls(it)) {
+          keepUrls.add(url)
+        }
+      }
+      await removeStorageUrls(originalMediaUrls, keepUrls)
+    }
+
     closeForm()
     await fetchItems()
   }
@@ -269,10 +344,11 @@ export function AdminMerch() {
   async function confirmDelete() {
     if (!deleteTarget) return
     setDeleting(true)
+    const target = deleteTarget
     const { error: delError } = await supabase
       .from('merch')
       .delete()
-      .eq('id', deleteTarget.id)
+      .eq('id', target.id)
 
     setDeleting(false)
 
@@ -280,6 +356,15 @@ export function AdminMerch() {
       setError(delError.message || 'Error al eliminar el producto.')
       return
     }
+
+    const keepUrls = new Set()
+    for (const it of items) {
+      if (it.id === target.id) continue
+      for (const url of collectMerchMediaUrls(it)) {
+        keepUrls.add(url)
+      }
+    }
+    await removeStorageUrls(collectMerchMediaUrls(target), keepUrls)
 
     setDeleteTarget(null)
     await fetchItems()

@@ -24,6 +24,74 @@ function cleanMediaValue(value) {
   return trimmed || null
 }
 
+function collectReleaseMediaUrls(release) {
+  if (!release) return []
+  const candidates = [
+    release.cover_url,
+    release.back_cover_url,
+    release.back_url,
+    release.rear_cover_url,
+    release.cover_back_url,
+  ]
+  return Array.from(
+    new Set(
+      candidates
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter(Boolean),
+    ),
+  )
+}
+
+function parseStorageRef(url) {
+  if (!url || typeof url !== 'string') return null
+
+  try {
+    const parsed = new URL(url)
+    const markers = [
+      '/storage/v1/object/public/',
+      '/storage/v1/object/sign/',
+      '/storage/v1/render/image/public/',
+    ]
+
+    for (const marker of markers) {
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        const rest = parsed.pathname.slice(idx + marker.length)
+        const slashIdx = rest.indexOf('/')
+        if (slashIdx > 0) {
+          return {
+            bucket: rest.slice(0, slashIdx),
+            path: decodeURIComponent(rest.slice(slashIdx + 1)),
+          }
+        }
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+async function removeStorageUrls(urls = [], protectedUrls = new Set()) {
+  const byBucket = new Map()
+
+  for (const url of urls) {
+    if (!url || protectedUrls.has(url)) continue
+    const ref = parseStorageRef(url)
+    if (!ref?.bucket || !ref?.path) continue
+    if (!byBucket.has(ref.bucket)) byBucket.set(ref.bucket, new Set())
+    byBucket.get(ref.bucket).add(ref.path)
+  }
+
+  for (const [bucket, pathsSet] of byBucket.entries()) {
+    const paths = Array.from(pathsSet)
+    if (paths.length > 0) {
+      await supabase.storage.from(bucket).remove(paths)
+    }
+  }
+}
+
 export function AdminMusic() {
   const [releases, setReleases] = useState([])
   const [crewArtists, setCrewArtists] = useState([])
@@ -33,6 +101,7 @@ export function AdminMusic() {
   // Estado del modal de crear/editar
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [originalMediaUrls, setOriginalMediaUrls] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
@@ -89,12 +158,14 @@ export function AdminMusic() {
 
   function openCreate() {
     setEditingId(null)
+    setOriginalMediaUrls([])
     setForm(EMPTY_FORM)
     setIsFormOpen(true)
   }
 
   function openEdit(release) {
     setEditingId(release.id)
+    setOriginalMediaUrls(collectReleaseMediaUrls(release))
     setForm({
       title: release.title || '',
       is_group: Boolean(release.is_group),
@@ -120,6 +191,7 @@ export function AdminMusic() {
   function closeForm() {
     setIsFormOpen(false)
     setEditingId(null)
+    setOriginalMediaUrls([])
     setForm(EMPTY_FORM)
   }
 
@@ -181,6 +253,17 @@ export function AdminMusic() {
       return
     }
 
+    if (editingId) {
+      const keepUrls = new Set(collectReleaseMediaUrls(payload))
+      for (const rel of releases) {
+        if (rel.id === editingId) continue
+        for (const url of collectReleaseMediaUrls(rel)) {
+          keepUrls.add(url)
+        }
+      }
+      await removeStorageUrls(originalMediaUrls, keepUrls)
+    }
+
     closeForm()
     await fetchReleases()
   }
@@ -188,10 +271,11 @@ export function AdminMusic() {
   async function confirmDelete() {
     if (!deleteTarget) return
     setDeleting(true)
+    const target = deleteTarget
     const { error: delError } = await supabase
       .from('releases')
       .delete()
-      .eq('id', deleteTarget.id)
+      .eq('id', target.id)
 
     setDeleting(false)
 
@@ -199,6 +283,15 @@ export function AdminMusic() {
       setError(delError.message || 'Error al eliminar el lanzamiento.')
       return
     }
+
+    const keepUrls = new Set()
+    for (const rel of releases) {
+      if (rel.id === target.id) continue
+      for (const url of collectReleaseMediaUrls(rel)) {
+        keepUrls.add(url)
+      }
+    }
+    await removeStorageUrls(collectReleaseMediaUrls(target), keepUrls)
 
     setDeleteTarget(null)
     await fetchReleases()

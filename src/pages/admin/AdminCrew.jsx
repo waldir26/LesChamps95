@@ -34,6 +34,56 @@ function cleanMediaValue(value) {
   return trimmed || null
 }
 
+function parseStorageRef(url) {
+  if (!url || typeof url !== 'string') return null
+
+  try {
+    const parsed = new URL(url)
+    const markers = [
+      '/storage/v1/object/public/',
+      '/storage/v1/object/sign/',
+      '/storage/v1/render/image/public/',
+    ]
+
+    for (const marker of markers) {
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        const rest = parsed.pathname.slice(idx + marker.length)
+        const slashIdx = rest.indexOf('/')
+        if (slashIdx > 0) {
+          return {
+            bucket: rest.slice(0, slashIdx),
+            path: decodeURIComponent(rest.slice(slashIdx + 1)),
+          }
+        }
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+async function removeStorageUrls(urls = [], protectedUrls = new Set()) {
+  const byBucket = new Map()
+
+  for (const url of urls) {
+    if (!url || protectedUrls.has(url)) continue
+    const ref = parseStorageRef(url)
+    if (!ref?.bucket || !ref?.path) continue
+    if (!byBucket.has(ref.bucket)) byBucket.set(ref.bucket, new Set())
+    byBucket.get(ref.bucket).add(ref.path)
+  }
+
+  for (const [bucket, pathsSet] of byBucket.entries()) {
+    const paths = Array.from(pathsSet)
+    if (paths.length > 0) {
+      await supabase.storage.from(bucket).remove(paths)
+    }
+  }
+}
+
 export function AdminCrew() {
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -42,6 +92,7 @@ export function AdminCrew() {
   // Estado del modal de crear/editar
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [originalPhotos, setOriginalPhotos] = useState({ photo_url: '', detail_photo_url: '' })
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
@@ -89,18 +140,22 @@ export function AdminCrew() {
 
   function openCreate() {
     setEditingId(null)
+    setOriginalPhotos({ photo_url: '', detail_photo_url: '' })
     setForm(EMPTY_FORM)
     setIsFormOpen(true)
   }
 
   function openEdit(member) {
+    const photoUrl = member.photo_url || ''
+    const detailPhotoUrl = member.detail_photo_url || ''
     setEditingId(member.id)
+    setOriginalPhotos({ photo_url: photoUrl, detail_photo_url: detailPhotoUrl })
     setForm({
       name: member.name || '',
       role: member.role || '',
       bio: member.bio || '',
-      photo_url: member.photo_url || '',
-      detail_photo_url: member.detail_photo_url || '',
+      photo_url: photoUrl,
+      detail_photo_url: detailPhotoUrl,
       instagram: member.instagram || '',
       spotify: member.spotify || '',
       youtube_url: member.youtube_url || '',
@@ -115,6 +170,7 @@ export function AdminCrew() {
   function closeForm() {
     setIsFormOpen(false)
     setEditingId(null)
+    setOriginalPhotos({ photo_url: '', detail_photo_url: '' })
     setForm(EMPTY_FORM)
   }
 
@@ -129,12 +185,15 @@ export function AdminCrew() {
     setError('')
 
     const trackUrl = cleanMediaValue(form.featured_track_url)
+    const nextPhotoUrl = form.photo_url.trim() || null
+    const nextDetailPhotoUrl = cleanMediaValue(form.detail_photo_url)
+
     const payload = {
       name: form.name.trim(),
       role: form.role.trim() || null,
       bio: form.bio.trim() || null,
-      photo_url: form.photo_url.trim() || null,
-      detail_photo_url: cleanMediaValue(form.detail_photo_url),
+      photo_url: nextPhotoUrl,
+      detail_photo_url: nextDetailPhotoUrl,
       instagram: cleanMediaValue(form.instagram),
       spotify: cleanMediaValue(form.spotify),
       youtube_url: cleanMediaValue(form.youtube_url),
@@ -155,6 +214,19 @@ export function AdminCrew() {
       return
     }
 
+    if (editingId) {
+      const keepUrls = new Set([nextPhotoUrl, nextDetailPhotoUrl].filter(Boolean))
+      for (const m of members) {
+        if (m.id === editingId) continue
+        if (m.photo_url) keepUrls.add(m.photo_url)
+        if (m.detail_photo_url) keepUrls.add(m.detail_photo_url)
+      }
+      await removeStorageUrls(
+        [originalPhotos.photo_url, originalPhotos.detail_photo_url],
+        keepUrls,
+      )
+    }
+
     closeForm()
     await fetchMembers()
   }
@@ -162,10 +234,11 @@ export function AdminCrew() {
   async function confirmDelete() {
     if (!deleteTarget) return
     setDeleting(true)
+    const target = deleteTarget
     const { error: delError } = await supabase
       .from('artists')
       .delete()
-      .eq('id', deleteTarget.id)
+      .eq('id', target.id)
 
     setDeleting(false)
 
@@ -173,6 +246,14 @@ export function AdminCrew() {
       setError(delError.message || 'Error al eliminar el integrante.')
       return
     }
+
+    const keepUrls = new Set()
+    for (const m of members) {
+      if (m.id === target.id) continue
+      if (m.photo_url) keepUrls.add(m.photo_url)
+      if (m.detail_photo_url) keepUrls.add(m.detail_photo_url)
+    }
+    await removeStorageUrls([target.photo_url, target.detail_photo_url], keepUrls)
 
     setDeleteTarget(null)
     await fetchMembers()

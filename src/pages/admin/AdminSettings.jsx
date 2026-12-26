@@ -20,8 +20,59 @@ function cleanMediaValue(value) {
   return trimmed || null
 }
 
+function parseStorageRef(url) {
+  if (!url || typeof url !== 'string') return null
+
+  try {
+    const parsed = new URL(url)
+    const markers = [
+      '/storage/v1/object/public/',
+      '/storage/v1/object/sign/',
+      '/storage/v1/render/image/public/',
+    ]
+
+    for (const marker of markers) {
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        const rest = parsed.pathname.slice(idx + marker.length)
+        const slashIdx = rest.indexOf('/')
+        if (slashIdx > 0) {
+          return {
+            bucket: rest.slice(0, slashIdx),
+            path: decodeURIComponent(rest.slice(slashIdx + 1)),
+          }
+        }
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+async function removeStorageUrls(urls = [], protectedUrls = new Set()) {
+  const byBucket = new Map()
+
+  for (const url of urls) {
+    if (!url || protectedUrls.has(url)) continue
+    const ref = parseStorageRef(url)
+    if (!ref?.bucket || !ref?.path) continue
+    if (!byBucket.has(ref.bucket)) byBucket.set(ref.bucket, new Set())
+    byBucket.get(ref.bucket).add(ref.path)
+  }
+
+  for (const [bucket, pathsSet] of byBucket.entries()) {
+    const paths = Array.from(pathsSet)
+    if (paths.length > 0) {
+      await supabase.storage.from(bucket).remove(paths)
+    }
+  }
+}
+
 export function AdminSettings() {
   const [settingsId, setSettingsId] = useState(null)
+  const [originalHeroUrl, setOriginalHeroUrl] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -41,13 +92,15 @@ export function AdminSettings() {
         if (fetchError) {
           setError(`No se pudieron cargar los ajustes: ${fetchError.message}`)
         } else if (data) {
+          const heroUrl =
+            data.hero_image_url || data.hero_url || data.banner_url || ''
           setSettingsId(data.id)
+          setOriginalHeroUrl(heroUrl)
           setForm({
             crew_name: data.crew_name || 'LesChamps95',
             tagline: data.tagline || '',
             bio: data.bio || '',
-            hero_image_url:
-              data.hero_image_url || data.hero_url || data.banner_url || '',
+            hero_image_url: heroUrl,
             whatsapp: data.whatsapp || '',
             instagram: data.instagram || '',
             spotify: data.spotify || '',
@@ -69,11 +122,13 @@ export function AdminSettings() {
     setError('')
     setSaved(false)
 
+    const nextHeroUrl = form.hero_image_url.trim() || null
+
     const payload = {
       crew_name: form.crew_name.trim() || 'LesChamps95',
       tagline: form.tagline.trim() || null,
       bio: form.bio.trim() || null,
-      hero_image_url: form.hero_image_url.trim() || null,
+      hero_image_url: nextHeroUrl,
       whatsapp: form.whatsapp.trim() || null,
       instagram: cleanMediaValue(form.instagram),
       spotify: cleanMediaValue(form.spotify),
@@ -123,6 +178,11 @@ export function AdminSettings() {
     if (data?.id) {
       setSettingsId(data.id)
     }
+
+    const keepUrls = new Set([nextHeroUrl].filter(Boolean))
+    await removeStorageUrls([originalHeroUrl], keepUrls)
+    setOriginalHeroUrl(nextHeroUrl || '')
+
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
   }

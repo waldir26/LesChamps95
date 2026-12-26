@@ -146,6 +146,69 @@ function normalizeGuestItems(raw) {
   return items
 }
 
+function collectEventMediaUrls(eventItem) {
+  if (!eventItem) return []
+  const urls = []
+  if (eventItem.flyer_url) urls.push(eventItem.flyer_url)
+  for (const item of normalizeGuestItems(eventItem.guest_images)) {
+    if (item.url) urls.push(item.url)
+  }
+  for (const url of normalizeUrlList(eventItem.gallery_urls)) {
+    urls.push(url)
+  }
+  return urls
+}
+
+function parseStorageRef(url) {
+  if (!url || typeof url !== 'string') return null
+
+  try {
+    const parsed = new URL(url)
+    const markers = [
+      '/storage/v1/object/public/',
+      '/storage/v1/object/sign/',
+      '/storage/v1/render/image/public/',
+    ]
+
+    for (const marker of markers) {
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        const rest = parsed.pathname.slice(idx + marker.length)
+        const slashIdx = rest.indexOf('/')
+        if (slashIdx > 0) {
+          return {
+            bucket: rest.slice(0, slashIdx),
+            path: decodeURIComponent(rest.slice(slashIdx + 1)),
+          }
+        }
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+async function removeStorageUrls(urls = [], protectedUrls = new Set()) {
+  const byBucket = new Map()
+
+  for (const url of urls) {
+    if (!url || protectedUrls.has(url)) continue
+    const ref = parseStorageRef(url)
+    if (!ref?.bucket || !ref?.path) continue
+    if (!byBucket.has(ref.bucket)) byBucket.set(ref.bucket, new Set())
+    byBucket.get(ref.bucket).add(ref.path)
+  }
+
+  for (const [bucket, pathsSet] of byBucket.entries()) {
+    const paths = Array.from(pathsSet)
+    if (paths.length > 0) {
+      await supabase.storage.from(bucket).remove(paths)
+    }
+  }
+}
+
 export function AdminEvents() {
   const [events, setEvents] = useState([])
   const [crewMembers, setCrewMembers] = useState([])
@@ -154,6 +217,7 @@ export function AdminEvents() {
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [originalMediaUrls, setOriginalMediaUrls] = useState([])
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
@@ -205,12 +269,14 @@ export function AdminEvents() {
 
   function openCreate() {
     setEditingId(null)
+    setOriginalMediaUrls([])
     setForm(EMPTY_FORM)
     setIsFormOpen(true)
   }
 
   function openEdit(eventItem) {
     setEditingId(eventItem.id)
+    setOriginalMediaUrls(collectEventMediaUrls(eventItem))
     const rawDate = eventItem.date || eventItem.event_date || ''
     const parsedTime = parseTimeLabel(eventItem.time_label || eventItem.event_time || '')
     setForm({
@@ -239,6 +305,7 @@ export function AdminEvents() {
   function closeForm() {
     setIsFormOpen(false)
     setEditingId(null)
+    setOriginalMediaUrls([])
     setForm(EMPTY_FORM)
   }
 
@@ -298,6 +365,7 @@ export function AdminEvents() {
       name: item.name.trim() || `Artista ${idx + 1}`,
     }))
     const galleryUrls = normalizeUrlList(form.gallery_urls)
+    const flyerUrl = form.flyer_url.trim() || null
     const isMilestone = Boolean(form.is_milestone)
     const isFeatured = Boolean(form.is_featured)
     const openerArtist =
@@ -316,7 +384,7 @@ export function AdminEvents() {
       type: eventType,
       event_type: eventType,
       description: form.description.trim() || null,
-      flyer_url: form.flyer_url.trim() || null,
+      flyer_url: flyerUrl,
       is_featured: isFeatured,
       is_milestone: isMilestone,
       opener_artist: openerArtist,
@@ -339,6 +407,17 @@ export function AdminEvents() {
       return
     }
 
+    if (editingId) {
+      const keepUrls = new Set(collectEventMediaUrls(payload))
+      for (const ev of events) {
+        if (ev.id === editingId) continue
+        for (const url of collectEventMediaUrls(ev)) {
+          keepUrls.add(url)
+        }
+      }
+      await removeStorageUrls(originalMediaUrls, keepUrls)
+    }
+
     closeForm()
     await fetchEvents()
   }
@@ -346,10 +425,11 @@ export function AdminEvents() {
   async function confirmDelete() {
     if (!deleteTarget) return
     setDeleting(true)
+    const target = deleteTarget
     const { error: delError } = await supabase
       .from('events')
       .delete()
-      .eq('id', deleteTarget.id)
+      .eq('id', target.id)
 
     setDeleting(false)
 
@@ -357,6 +437,15 @@ export function AdminEvents() {
       setError(delError.message || 'Error al eliminar el evento.')
       return
     }
+
+    const keepUrls = new Set()
+    for (const ev of events) {
+      if (ev.id === target.id) continue
+      for (const url of collectEventMediaUrls(ev)) {
+        keepUrls.add(url)
+      }
+    }
+    await removeStorageUrls(collectEventMediaUrls(target), keepUrls)
 
     setDeleteTarget(null)
     await fetchEvents()
