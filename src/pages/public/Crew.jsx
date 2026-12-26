@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Users, ExternalLink, Disc3 } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 import { InstagramIcon, SpotifyIcon, YoutubeIcon } from '../../components/common/BrandIcons'
@@ -89,64 +89,23 @@ function normalizeUrl(value, type) {
   return `https://${clean}`
 }
 
-function getSpotifyEmbedUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== 'string') return null
-  const clean = rawUrl.trim()
-  if (!clean) return null
+function CrewCard({ member, index, onSelect, ig, sp, yt, fb }) {
+  const staggerDelay = `${(index % 4) * 0.65}s`
 
-  const match = clean.match(
-    /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([a-zA-Z0-9]+)/i
-  )
-  if (match) {
-    return `https://open.spotify.com/embed/${match[1]}/${match[2]}?utm_source=generator&theme=0`
-  }
-
-  if (clean.includes('open.spotify.com/embed/')) {
-    return clean
-  }
-
-  return null
-}
-
-function CrewCard({ member, onSelect, ig, sp, yt, fb }) {
   return (
-    <article className="group relative flex h-48 min-w-0 items-stretch overflow-hidden rounded-[26px] border border-white/15 bg-[#090b0f] text-white shadow-[0_24px_50px_rgba(0,0,0,0.65)] transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_28px_60px_rgba(0,0,0,0.85)] sm:h-52">
-      <style>{`
-        @keyframes crewSilverSweep {
-          0% {
-            transform: translateY(-140%);
-          }
-          55%, 100% {
-            transform: translateY(260%);
-          }
-        }
-        @keyframes crewCardGloss {
-          0% {
-            transform: translateX(-180%) skewX(-22deg);
-            opacity: 0;
-          }
-          18% {
-            opacity: 0.9;
-          }
-          55% {
-            transform: translateX(310%) skewX(-22deg);
-            opacity: 0.9;
-          }
-          70%, 100% {
-            transform: translateX(310%) skewX(-22deg);
-            opacity: 0;
-          }
-        }
-      `}</style>
-
-      {/* Reflejo diagonal automático continuo */}
+    <article
+      className="crew-card group relative flex h-48 min-w-0 items-stretch overflow-hidden rounded-[26px] border border-white/15 bg-[#090b0f] text-white shadow-[0_18px_36px_rgba(0,0,0,0.55)] transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-white/30 sm:h-52"
+      style={{
+        contentVisibility: 'auto',
+        containIntrinsicSize: '208px',
+      }}
+    >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 z-30 w-28 bg-gradient-to-r from-transparent via-white/[0.09] to-transparent"
-        style={{ animation: 'crewCardGloss 5.2s ease-in-out infinite' }}
+        className="crew-gloss pointer-events-none absolute inset-y-0 left-0 z-30 w-28 bg-gradient-to-r from-transparent via-white/[0.09] to-transparent"
+        style={{ animationDelay: staggerDelay }}
       />
 
-      {/* Columna izquierda: retrato limpio a sangre con fusión suave hacia el panel */}
       <button
         type="button"
         onClick={() => onSelect(member)}
@@ -157,7 +116,9 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb }) {
           <img
             src={member.photo_url}
             alt={member.name}
+            loading={index < 2 ? 'eager' : 'lazy'}
             decoding="async"
+            fetchPriority={index === 0 ? 'high' : 'auto'}
             className="h-full w-full object-cover object-top [image-rendering:auto]"
           />
         ) : (
@@ -171,7 +132,6 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb }) {
         />
       </button>
 
-      {/* Separador arquitectónico: doble trazo metálico + destello + rombo central */}
       <div
         aria-hidden="true"
         className="relative z-20 flex w-6 shrink-0 items-center justify-center"
@@ -180,17 +140,16 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb }) {
           <span className="h-full w-[1px] bg-gradient-to-b from-transparent via-white/35 to-transparent" />
           <span className="relative h-full w-[1.5px] overflow-hidden bg-gradient-to-b from-transparent via-zinc-200/75 to-transparent">
             <span
-              className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-transparent via-white to-transparent"
-              style={{ animation: 'crewSilverSweep 4.2s ease-in-out infinite' }}
+              className="crew-sweep absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-transparent via-white to-transparent"
+              style={{ animationDelay: staggerDelay }}
             />
           </span>
           <span className="h-full w-[1px] bg-gradient-to-b from-transparent via-white/20 to-transparent" />
         </div>
 
-        <span className="absolute h-2.5 w-2.5 rotate-45 border border-white/75 bg-[#090b0f] shadow-[0_0_12px_rgba(255,255,255,0.45)] transition-transform duration-300 group-hover:scale-125 group-hover:border-white" />
+        <span className="absolute h-2.5 w-2.5 rotate-45 border border-white/75 bg-[#090b0f] shadow-[0_0_12px_rgba(255,255,255,0.45)] transition-transform duration-200 group-hover:scale-125 group-hover:border-white" />
       </div>
 
-      {/* Columna derecha: identidad editorial + barra inferior integrada */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between bg-gradient-to-b from-[#11151d] via-[#0d1017] to-[#080a0e] pt-4 pr-4 pb-3 pl-2 sm:pt-5 sm:pr-5 sm:pb-3.5">
         <button
           type="button"
@@ -218,7 +177,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb }) {
         </button>
 
         {(ig || sp || yt || fb) && (
-          <div className="mt-3 flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] p-1.5 backdrop-blur-md">
+          <div className="mt-3 flex items-center gap-1.5 rounded-2xl border border-white/10 bg-[#121722]/95 p-1.5">
             {ig && (
               <a
                 href={ig}
@@ -315,15 +274,51 @@ export function Crew() {
 
   const selectedDetailPhoto =
     selectedMember?.detail_photo_url || selectedMember?.photo_url || ''
-  const selectedTrackUrl = (selectedMember?.featured_track_url || '').trim()
-  const selectedTrackTitle = (selectedMember?.featured_track_title || '').trim()
-  const selectedTrackType =
-    selectedMember?.featured_track_type === 'spotify' ? 'spotify' : 'audio'
-  const spotifyEmbedUrl =
-    selectedTrackType === 'spotify' ? getSpotifyEmbedUrl(selectedTrackUrl) : null
 
   return (
     <div className="space-y-6 pb-20">
+      <style>{`
+        @keyframes crewSilverSweep {
+          0% {
+            transform: translate3d(0, -140%, 0);
+          }
+          55%, 100% {
+            transform: translate3d(0, 260%, 0);
+          }
+        }
+        @keyframes crewCardGloss {
+          0% {
+            transform: translate3d(-180%, 0, 0) skewX(-22deg);
+            opacity: 0;
+          }
+          18% {
+            opacity: 0.9;
+          }
+          55% {
+            transform: translate3d(310%, 0, 0) skewX(-22deg);
+            opacity: 0.9;
+          }
+          70%, 100% {
+            transform: translate3d(310%, 0, 0) skewX(-22deg);
+            opacity: 0;
+          }
+        }
+        .crew-sweep {
+          will-change: transform;
+          animation: crewSilverSweep 5.2s ease-in-out infinite;
+        }
+        .crew-gloss {
+          will-change: transform, opacity;
+          animation: crewCardGloss 6.4s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .crew-sweep,
+          .crew-gloss {
+            animation: none !important;
+          }
+        }
+      `}</style>
+
       <section className="space-y-1">
         <h1
           className="text-3xl tracking-tight text-neutral-950 sm:text-4xl dark:text-white"
@@ -353,7 +348,7 @@ export function Crew() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
-          {members.map((member) => {
+          {members.map((member, index) => {
             const ig = normalizeUrl(member.instagram, 'instagram')
             const sp = normalizeUrl(member.spotify_url || member.spotify, 'spotify')
             const yt = normalizeUrl(member.youtube_url || member.youtube, 'youtube')
@@ -363,6 +358,7 @@ export function Crew() {
               <CrewCard
                 key={member.id}
                 member={member}
+                index={index}
                 onSelect={setSelectedMember}
                 ig={ig}
                 sp={sp}
@@ -402,40 +398,16 @@ export function Crew() {
               </p>
             )}
 
-            {selectedTrackUrl && (
-              <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-950/60">
-                <p className="flex items-center gap-1.5 text-xs font-bold text-neutral-800 dark:text-neutral-200">
-                  <Disc3 className="h-3.5 w-3.5 text-amber-500" />
-                  {selectedTrackTitle || 'Tema destacado'}
-                </p>
-
-                {selectedTrackType === 'spotify' && spotifyEmbedUrl ? (
-                  <iframe
-                    src={spotifyEmbedUrl}
-                    title={selectedTrackTitle || `Tema de ${selectedMember.name}`}
-                    width="100%"
-                    height="80"
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                    loading="lazy"
-                    className="rounded-lg border-0"
-                  />
-                ) : (
-                  <audio controls preload="none" src={selectedTrackUrl} className="w-full" />
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-4 pt-1">
               {selectedInstagram && (
                 <a
                   href={selectedInstagram}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E1306C] px-4 py-2 text-xs font-bold text-white transition hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E1306C] transition hover:opacity-80"
                 >
-                  <InstagramIcon className="h-3.5 w-3.5" />
+                  <InstagramIcon className="h-4 w-4" />
                   Instagram
-                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
               {selectedSpotify && (
@@ -443,11 +415,10 @@ export function Crew() {
                   href={selectedSpotify}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-bold text-white transition hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1DB954] transition hover:opacity-80"
                 >
-                  <SpotifyIcon className="h-3.5 w-3.5" />
+                  <SpotifyIcon className="h-4 w-4" />
                   Spotify
-                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
               {selectedYoutube && (
@@ -455,11 +426,10 @@ export function Crew() {
                   href={selectedYoutube}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF0000] px-4 py-2 text-xs font-bold text-white transition hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF0000] transition hover:opacity-80"
                 >
-                  <YoutubeIcon className="h-3.5 w-3.5" />
+                  <YoutubeIcon className="h-4 w-4" />
                   YouTube
-                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
               {selectedFacebook && (
@@ -467,11 +437,10 @@ export function Crew() {
                   href={selectedFacebook}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-bold text-white transition hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1877F2] transition hover:opacity-80"
                 >
-                  <FacebookOutlineIcon className="h-3.5 w-3.5" />
+                  <FacebookOutlineIcon className="h-4 w-4" />
                   Facebook
-                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
             </div>
