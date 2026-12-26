@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, Pencil, Trash2, User, Disc3 } from 'lucide-react'
-import { YoutubeIcon } from "../../components/common/BrandIcons";
+import { YoutubeIcon } from '../../components/common/BrandIcons'
 
-function FacebookIcon({ className = "h-4 w-4" }) {
+function FacebookIcon({ className = 'h-4 w-4' }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
       <path d="M13.5 22v-8.2h2.7l.4-3.2h-3.1V8.6c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.8V22h3.2z" />
     </svg>
-  );
+  )
 }
 
 import { supabase } from '../../lib/supabase'
@@ -19,6 +19,7 @@ const EMPTY_FORM = {
   role: '',
   bio: '',
   photo_url: '',
+  detail_photo_url: '',
   instagram: '',
   spotify: '',
   youtube_url: '',
@@ -99,6 +100,7 @@ export function AdminCrew() {
       role: member.role || '',
       bio: member.bio || '',
       photo_url: member.photo_url || '',
+      detail_photo_url: member.detail_photo_url || '',
       instagram: member.instagram || '',
       spotify: member.spotify || '',
       youtube_url: member.youtube_url || '',
@@ -132,6 +134,7 @@ export function AdminCrew() {
       role: form.role.trim() || null,
       bio: form.bio.trim() || null,
       photo_url: form.photo_url.trim() || null,
+      detail_photo_url: cleanMediaValue(form.detail_photo_url),
       instagram: cleanMediaValue(form.instagram),
       spotify: cleanMediaValue(form.spotify),
       youtube_url: cleanMediaValue(form.youtube_url),
@@ -346,10 +349,17 @@ export function AdminCrew() {
           </div>
 
           <ImageUploadField
-            label="Foto del integrante"
+            label="Foto de portada (PNG sin fondo)"
             folder="crew"
             value={form.photo_url}
             onChange={(url) => setForm({ ...form, photo_url: url })}
+          />
+
+          <ImageUploadField
+            label="Foto del modal / detalle (opcional)"
+            folder="crew"
+            value={form.detail_photo_url}
+            onChange={(url) => setForm({ ...form, detail_photo_url: url })}
           />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

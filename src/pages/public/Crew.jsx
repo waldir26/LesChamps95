@@ -296,6 +296,8 @@ export function Crew() {
     'facebook'
   )
 
+  const selectedDetailPhoto =
+    selectedMember?.detail_photo_url || selectedMember?.photo_url || ''
   const selectedTrackUrl = (selectedMember?.featured_track_url || '').trim()
   const selectedTrackTitle = (selectedMember?.featured_track_title || '').trim()
   const selectedTrackType =
@@ -363,11 +365,11 @@ export function Crew() {
       >
         {selectedMember && (
           <div className="space-y-4">
-            {selectedMember.photo_url && (
+            {selectedDetailPhoto && (
               <img
-                src={selectedMember.photo_url}
+                src={selectedDetailPhoto}
                 alt={selectedMember.name}
-                className="aspect-square max-h-80 w-full rounded-xl bg-neutral-100 object-contain object-bottom dark:bg-neutral-950"
+                className="aspect-square max-h-80 w-full rounded-xl bg-neutral-100 object-cover object-top dark:bg-neutral-950"
               />
             )}
 
