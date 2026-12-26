@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Disc3, Calendar, ExternalLink, ListMusic, Sparkles, User } from 'lucide-react'
+import { Disc3, Calendar, ListMusic, Sparkles, User } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+import { SpotifyIcon, YoutubeIcon } from '../../components/common/BrandIcons'
 
 function parseDateOnly(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return null
@@ -381,7 +382,6 @@ export function Music() {
   const currentSpotifyEmbed =
     currentIframeAttrs?.src || getSpotifyEmbedUrl(currentTab?.spotify)
   const currentYouTubeEmbed = getYouTubeEmbedUrl(currentTab?.youtube)
-  const currentYouTubeExternalUrl = extractInputValue(currentTab?.youtube)
   const currentSpotifyHeight = currentIframeAttrs?.height || 352
   const sectionHeading = getSpotifySectionHeading(
     currentSpotifyEmbed,
@@ -426,12 +426,12 @@ export function Music() {
   }
 
   return (
-    <div className="w-full space-y-10 pb-6">
-      <section>
+    <div className="w-full space-y-11 pb-8">
+      <section className="flex flex-col gap-1 border-b border-neutral-200/80 pb-5 dark:border-white/10">
         <h1 className="font-display text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl dark:text-white">
           Música &amp; Catálogo
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
+        <p className="max-w-2xl text-sm text-neutral-600 dark:text-neutral-400">
           Lanzamientos oficiales y selección de la crew y cada integrante.
         </p>
       </section>
@@ -443,27 +443,32 @@ export function Music() {
       )}
 
       {featuredRelease && (
-        <section className="overflow-hidden rounded-3xl border border-neutral-200 bg-neutral-950 text-white dark:border-neutral-800">
-          <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-12 md:items-center">
+        <section className="relative overflow-hidden rounded-[28px] border border-white/12 bg-gradient-to-br from-[#10141f] via-[#090b10] to-[#050608] text-white shadow-[0_26px_70px_rgba(0,0,0,0.5)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-28 -right-12 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl"
+          />
+
+          <div className="relative z-10 grid gap-7 p-6 sm:p-8 md:grid-cols-12 md:items-center">
             <div className="space-y-4 md:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
-                <Sparkles className="h-3.5 w-3.5" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-200">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
                 {featuredRelease.is_upcoming ? 'Próximo estreno' : 'Último lanzamiento'}
               </div>
 
               <div>
-                <h2 className="font-display text-2xl font-black tracking-tight sm:text-4xl">
+                <h2 className="font-display text-3xl font-black tracking-tight sm:text-4xl">
                   {featuredRelease.title}
                 </h2>
                 {featuredRelease.artist && (
-                  <p className="mt-1 text-sm font-semibold text-neutral-300">
+                  <p className="mt-1.5 text-sm font-semibold text-zinc-300">
                     {featuredRelease.artist}
                   </p>
                 )}
               </div>
 
               {featuredRelease.description && (
-                <p className="max-w-xl text-sm text-neutral-300">
+                <p className="max-w-xl text-sm leading-relaxed text-zinc-400">
                   {featuredRelease.description}
                 </p>
               )}
@@ -491,16 +496,16 @@ export function Music() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2.5 pt-1">
+              <div className="flex flex-wrap gap-2.5 pt-2">
                 {featuredRelease.spotify_url && (
                   <a
                     href={extractInputValue(featuredRelease.spotify_url) || featuredRelease.spotify_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-neutral-950 transition hover:bg-emerald-400"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1DB954] px-4 py-2.5 text-sm font-bold text-neutral-950 transition hover:bg-[#1ed760] active:scale-[0.98]"
                   >
+                    <SpotifyIcon className="h-4 w-4 text-neutral-950" />
                     Spotify
-                    <ExternalLink className="h-4 w-4" />
                   </a>
                 )}
                 {featuredRelease.youtube_url && (
@@ -508,27 +513,33 @@ export function Music() {
                     href={extractInputValue(featuredRelease.youtube_url) || featuredRelease.youtube_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition hover:border-red-500/60 hover:bg-red-500/15 active:scale-[0.98]"
                   >
+                    <YoutubeIcon className="h-4 w-4 text-[#FF0000]" />
                     YouTube
-                    <ExternalLink className="h-4 w-4" />
                   </a>
                 )}
               </div>
             </div>
 
             <div className="md:col-span-5">
-              {featuredRelease.cover_url ? (
-                <img
-                  src={featuredRelease.cover_url}
-                  alt={featuredRelease.title}
-                  className="aspect-square w-full rounded-2xl border border-white/10 object-cover"
+              <div className="relative mx-auto max-w-sm">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-2 rounded-[26px] border border-white/10 bg-white/[0.03]"
                 />
-              ) : (
-                <div className="flex aspect-square w-full items-center justify-center rounded-2xl border border-white/10 bg-neutral-900">
-                  <Disc3 className="h-14 w-14 text-neutral-600" />
-                </div>
-              )}
+                {featuredRelease.cover_url ? (
+                  <img
+                    src={featuredRelease.cover_url}
+                    alt={featuredRelease.title}
+                    className="relative aspect-square w-full rounded-2xl border border-white/15 object-cover shadow-[0_22px_50px_rgba(0,0,0,0.7)]"
+                  />
+                ) : (
+                  <div className="relative flex aspect-square w-full items-center justify-center rounded-2xl border border-white/10 bg-neutral-900">
+                    <Disc3 className="h-14 w-14 text-neutral-600" />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -537,7 +548,7 @@ export function Music() {
       {playlistTabs.length > 0 && currentTab && (
         <section className="w-full space-y-4">
           <div className="flex items-center gap-2">
-            <ListMusic className="h-5 w-5" />
+            <ListMusic className="h-5 w-5 text-neutral-800 dark:text-neutral-200" />
             <h2 className="font-display text-xl font-black sm:text-2xl">{sectionHeading}</h2>
           </div>
 
@@ -569,7 +580,7 @@ export function Music() {
             ))}
           </div>
 
-          <div className="w-full space-y-3">
+          <div className="w-full">
             {currentSpotifyEmbed ? (
               <SpotifyArtistFrame
                 src={currentSpotifyEmbed}
@@ -597,22 +608,8 @@ export function Music() {
               />
             ) : (
               <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                El enlace guardado no permite reproductor incrustado; ábrelo directamente:
+                El enlace guardado no permite reproductor incrustado.
               </p>
-            )}
-
-            {currentYouTubeExternalUrl && (
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={currentYouTubeExternalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 px-3.5 py-2 text-xs font-bold text-neutral-800 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  Abrir en YouTube
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
             )}
           </div>
         </section>
@@ -621,7 +618,7 @@ export function Music() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Disc3 className="h-5 w-5" />
+            <Disc3 className="h-5 w-5 text-neutral-800 dark:text-neutral-200" />
             <h2 className="font-display text-xl font-black sm:text-2xl">Lanzamientos</h2>
           </div>
 
@@ -655,20 +652,31 @@ export function Music() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {filteredReleases.map((release) => (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {filteredReleases.map((release, idx) => (
               <button
                 key={release.id}
                 type="button"
                 onClick={() => openReleaseModal(release)}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
+                style={{
+                  contentVisibility: 'auto',
+                  containIntrinsicSize: '260px',
+                }}
+                className="group relative flex flex-col overflow-hidden rounded-3xl border border-neutral-200/90 bg-white text-left shadow-[0_10px_28px_rgba(0,0,0,0.06)] transition-all duration-200 hover:-translate-y-1 hover:border-neutral-950 hover:shadow-[0_18px_38px_rgba(0,0,0,0.16)] dark:border-white/10 dark:bg-[#0d1018] dark:shadow-[0_14px_32px_rgba(0,0,0,0.45)] dark:hover:border-white/30"
               >
-                <div className="relative aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+                <span
+                  aria-hidden="true"
+                  className="h-[2px] w-full bg-gradient-to-r from-transparent via-neutral-900/40 to-transparent dark:via-white/35"
+                />
+
+                <div className="relative aspect-square w-full overflow-hidden bg-neutral-100 dark:bg-neutral-900">
                   {release.cover_url ? (
                     <img
                       src={release.cover_url}
                       alt={release.title}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-neutral-400">
@@ -676,21 +684,24 @@ export function Music() {
                     </div>
                   )}
 
-                  <span className="absolute top-2.5 left-2.5 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
+                  <span className="absolute top-2.5 left-2.5 rounded-full border border-white/15 bg-[#090b0f]/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
                     {formatTypeLabel(release.type)}
                   </span>
                 </div>
 
-                <div className="p-3.5">
-                  <h3 className="truncate text-sm font-bold text-neutral-950 dark:text-white">
-                    {release.title}
-                  </h3>
-                  {release.artist && (
-                    <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                      {release.artist}
-                    </p>
-                  )}
-                  <p className="font-mono-num mt-1.5 flex items-center gap-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <div className="flex flex-1 flex-col justify-between p-4">
+                  <div>
+                    <h3 className="truncate text-sm font-black tracking-tight text-neutral-950 dark:text-white">
+                      {release.title}
+                    </h3>
+                    {release.artist && (
+                      <p className="mt-0.5 truncate text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                        {release.artist}
+                      </p>
+                    )}
+                  </div>
+
+                  <p className="font-mono-num mt-3 flex items-center gap-1.5 border-t border-neutral-100 pt-2.5 text-[11px] text-neutral-500 dark:border-white/10 dark:text-neutral-400">
                     <Calendar className="h-3 w-3 shrink-0" />
                     {formatDate(release.release_date)}
                   </p>
@@ -714,6 +725,7 @@ export function Music() {
                   <img
                     src={activeGalleryItem?.url}
                     alt={`${selectedRelease.title} - ${activeGalleryItem?.label || 'Arte'}`}
+                    decoding="async"
                     className="aspect-square max-h-96 w-full object-cover"
                   />
                 </div>
@@ -734,6 +746,7 @@ export function Music() {
                         <img
                           src={item.url}
                           alt={item.label}
+                          decoding="async"
                           className="h-10 w-10 rounded-lg object-cover"
                         />
                         <span>{item.label}</span>
@@ -777,10 +790,10 @@ export function Music() {
                   href={modalSpotifyExternalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#1DB954] px-4 py-2 text-xs font-bold text-neutral-950 transition hover:bg-[#1ed760]"
                 >
+                  <SpotifyIcon className="h-4 w-4 text-neutral-950" />
                   Escuchar en Spotify
-                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
               {modalYouTubeExternalUrl && (
@@ -788,10 +801,10 @@ export function Music() {
                   href={modalYouTubeExternalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 px-4 py-2 text-xs font-bold text-neutral-800 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-bold text-neutral-900 transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800"
                 >
+                  <YoutubeIcon className="h-4 w-4 text-[#FF0000]" />
                   Ver en YouTube
-                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
             </div>
