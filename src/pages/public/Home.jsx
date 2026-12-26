@@ -96,22 +96,22 @@ export function Home() {
           alt={`${crewName} — colectivo de hip-hop / rap de El Salvador`}
           decoding="async"
           fetchPriority="high"
-          className="block h-auto w-full object-contain sm:h-[500px] sm:object-cover sm:object-center"
+          className="block min-h-[320px] w-full object-cover object-center sm:h-[500px]"
         />
         <div
           aria-hidden="true"
-          className="hidden sm:block sm:absolute sm:inset-0 sm:bg-gradient-to-t sm:from-neutral-950 sm:via-neutral-950/60 sm:to-neutral-950/20"
+          className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-neutral-950/15"
         />
 
-        <div className="p-5 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-10">
-          <div className="max-w-2xl space-y-4">
+        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-10">
+          <div className="max-w-2xl space-y-3 sm:space-y-4">
             <h1 className="sr-only">{crewName}</h1>
 
             <p className="max-w-xl text-sm leading-relaxed text-neutral-100 sm:text-base">
               {tagline}
             </p>
 
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap gap-2.5 pt-1 sm:gap-3">
               <Link
                 to="/musica"
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-neutral-950 transition hover:bg-neutral-200"
