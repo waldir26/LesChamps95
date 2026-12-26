@@ -151,10 +151,6 @@ function normalizeGuestItems(raw) {
 function EventGalleryCarousel({ urls, title, onOpenLightbox }) {
   const [slideIndex, setSlideIndex] = useState(0)
 
-  useEffect(() => {
-    setSlideIndex(0)
-  }, [urls])
-
   if (!urls.length) return null
 
   const safeIndex = slideIndex % urls.length
@@ -332,7 +328,7 @@ export function Events() {
         next.push(ev)
       } else if (isMilestoneEvent(ev)) {
         pastMilestones.push(ev)
-      } else {
+      } else if (ev.is_featured) {
         prev.push(ev)
       }
     })
@@ -760,6 +756,7 @@ export function Events() {
             )}
 
             <EventGalleryCarousel
+              key={selectedEvent.id}
               urls={selectedGalleryUrls}
               title={selectedEvent.title}
               onOpenLightbox={(index) => setLightbox({ source: 'gallery', index })}
