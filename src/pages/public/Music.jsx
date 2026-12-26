@@ -190,42 +190,41 @@ function SpotifyArtistFrame({ src, height, allow }) {
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   )
-  const [scale, setScale] = useState(1)
+  const [mobileScale, setMobileScale] = useState(1)
 
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 640)
     }
-    checkMobile()
     window.addEventListener('resize', checkMobile)
     return () => window.removeEventListener('resize', checkMobile)
   }, [])
 
   useEffect(() => {
-    if (!isMobile) {
-      setScale(1)
-      return
-    }
+    if (!isMobile) return
     const el = wrapRef.current
     if (!el) return
 
     const update = () => {
       const w = el.clientWidth
       if (w > 0) {
-        setScale(Math.min(1, w / DESIGN_WIDTH))
+        setMobileScale(Math.min(1, w / DESIGN_WIDTH))
       }
     }
 
-    update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
     window.addEventListener('resize', update)
+    const rafId = requestAnimationFrame(update)
 
     return () => {
+      cancelAnimationFrame(rafId)
       ro.disconnect()
       window.removeEventListener('resize', update)
     }
   }, [isMobile])
+
+  const scale = isMobile ? mobileScale : 1
 
   if (!isMobile) {
     return (
