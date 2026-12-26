@@ -49,9 +49,8 @@ function isPastEvent(ev, today) {
   return evDate < today
 }
 
-function isFeaturedPastMilestone(ev, today) {
-  const hasOpener = Boolean((ev?.opener_artist || '').trim())
-  return isPastEvent(ev, today) && (Boolean(ev?.is_featured) || hasOpener)
+function isMilestoneEvent(ev) {
+  return Boolean(ev?.is_milestone)
 }
 
 function formatEventDate(dateStr) {
@@ -240,7 +239,7 @@ export function Events() {
   const [onlyFeatured, setOnlyFeatured] = useState(false)
   const [onlyMilestones, setOnlyMilestones] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
-  const [lightbox, setLightbox] = useState(null) // { source: 'guests' | 'gallery', index: number }
+  const [lightbox, setLightbox] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -320,7 +319,7 @@ export function Events() {
     const filtered = events.filter((ev) => {
       const matchesType = typeFilter === 'all' || getEventType(ev) === typeFilter
       const matchesFeatured = !onlyFeatured || Boolean(ev.is_featured)
-      const matchesMilestone = !onlyMilestones || isFeaturedPastMilestone(ev, today)
+      const matchesMilestone = !onlyMilestones || isMilestoneEvent(ev)
       return matchesType && matchesFeatured && matchesMilestone
     })
 
@@ -331,7 +330,7 @@ export function Events() {
     filtered.forEach((ev) => {
       if (!isPastEvent(ev, today)) {
         next.push(ev)
-      } else if (isFeaturedPastMilestone(ev, today)) {
+      } else if (isMilestoneEvent(ev)) {
         pastMilestones.push(ev)
       } else {
         prev.push(ev)
@@ -398,6 +397,12 @@ export function Events() {
             <span className="rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
               {eventType === 'invitado' ? 'Invitado' : 'Propio'}
             </span>
+            {ev.is_milestone && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
+                <Award className="h-3 w-3 text-amber-400" />
+                Hito
+              </span>
+            )}
             {ev.is_featured && (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-950">
                 <Star className="h-3 w-3 fill-current" />
@@ -602,11 +607,11 @@ export function Events() {
                 <div className="flex items-center gap-2">
                   <Award className="h-5 w-5 text-amber-500" />
                   <h2 className="font-display text-xl font-black sm:text-2xl">
-                    Aperturas &amp; Hitos destacados
+                    Aperturas &amp; Hitos
                   </h2>
                 </div>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Shows pasados abriendo para artistas o escenarios clave (colectivo o individual)
+                  Shows pasados marcados como hito o apertura clave
                 </span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -653,6 +658,12 @@ export function Events() {
               <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                 {selectedType === 'invitado' ? 'Invitado' : 'Propio'}
               </span>
+              {selectedEvent.is_milestone && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
+                  <Award className="h-3 w-3" />
+                  Hito
+                </span>
+              )}
               {selectedEvent.is_featured && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                   <Star className="h-3 w-3 fill-current" />
@@ -660,7 +671,7 @@ export function Events() {
                 </span>
               )}
               {selectedOpener && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
+                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                   <Mic2 className="h-3 w-3" />
                   {selectedEvent.opener_format === 'individual'
                     ? selectedEvent.opener_member
@@ -748,14 +759,12 @@ export function Events() {
               </p>
             )}
 
-            {/* Carrusel independiente de galería del evento */}
             <EventGalleryCarousel
               urls={selectedGalleryUrls}
               title={selectedEvent.title}
               onOpenLightbox={(index) => setLightbox({ source: 'gallery', index })}
             />
 
-            {/* Cuadrícula de artistas invitados */}
             {selectedGuestImages.length > 0 && (
               <div className="space-y-2">
                 <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
