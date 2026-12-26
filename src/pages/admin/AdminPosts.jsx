@@ -25,6 +25,49 @@ function formatPostDate(dateStr) {
   })
 }
 
+function extractStoragePath(url, bucket = STORAGE_BUCKET) {
+  if (!url || typeof url !== 'string') return null
+
+  try {
+    const parsed = new URL(url)
+    const markers = [
+      `/storage/v1/object/public/${bucket}/`,
+      `/storage/v1/object/sign/${bucket}/`,
+      `/storage/v1/render/image/public/${bucket}/`,
+    ]
+
+    for (const marker of markers) {
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        return decodeURIComponent(parsed.pathname.slice(idx + marker.length))
+      }
+    }
+  } catch {
+    const fallbackMarker = `${bucket}/`
+    const idx = url.indexOf(fallbackMarker)
+    if (idx !== -1) {
+      return url.slice(idx + fallbackMarker.length).split('?')[0]
+    }
+  }
+
+  return null
+}
+
+async function removeStorageFiles(mediaItems = []) {
+  const paths = Array.from(
+    new Set(
+      (Array.isArray(mediaItems) ? mediaItems : [])
+        .map((item) => extractStoragePath(item?.url, STORAGE_BUCKET))
+        .filter(Boolean),
+    ),
+  )
+
+  if (paths.length === 0) return { removed: 0, error: null }
+
+  const { error } = await supabase.storage.from(STORAGE_BUCKET).remove(paths)
+  return { removed: paths.length, error }
+}
+
 export function AdminPosts() {
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -33,6 +76,7 @@ export function AdminPosts() {
   const [success, setSuccess] = useState('')
 
   const [editingId, setEditingId] = useState(null)
+  const [originalMedia, setOriginalMedia] = useState([])
   const [title, setTitle] = useState('')
   const [authorLabel, setAuthorLabel] = useState('LesChamps95')
   const [body, setBody] = useState('')
@@ -79,6 +123,7 @@ export function AdminPosts() {
 
   function resetForm() {
     setEditingId(null)
+    setOriginalMedia([])
     setTitle('')
     setAuthorLabel('LesChamps95')
     setBody('')
@@ -87,13 +132,15 @@ export function AdminPosts() {
   }
 
   function handleStartEdit(post) {
+    const mediaList = Array.isArray(post.media) ? post.media : []
     setError('')
     setSuccess('')
     setEditingId(post.id)
+    setOriginalMedia(mediaList)
     setTitle(post.title || '')
     setAuthorLabel(post.author_label || 'LesChamps95')
     setBody(post.body || '')
-    setExistingMedia(Array.isArray(post.media) ? post.media : [])
+    setExistingMedia(mediaList)
     setSelectedFiles([])
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -126,6 +173,7 @@ export function AdminPosts() {
     }
 
     setSaving(true)
+    const uploadedPaths = []
 
     try {
       const uploadedMedia = []
@@ -145,6 +193,8 @@ export function AdminPosts() {
         if (uploadError) {
           throw new Error(`Error al subir ${file.name}: ${uploadError.message}`)
         }
+
+        uploadedPaths.push(filePath)
 
         const { data: publicUrlData } = supabase.storage
           .from(STORAGE_BUCKET)
@@ -173,7 +223,18 @@ export function AdminPosts() {
         if (updateError) {
           throw new Error(updateError.message)
         }
-        setSuccess('Publicación actualizada.')
+
+        const keptUrls = new Set(existingMedia.map((item) => item?.url).filter(Boolean))
+        const removedMedia = originalMedia.filter(
+          (item) => item?.url && !keptUrls.has(item.url),
+        )
+        const { error: cleanupError } = await removeStorageFiles(removedMedia)
+
+        setSuccess(
+          cleanupError
+            ? 'Publicación actualizada (no se pudieron borrar algunos archivos viejos).'
+            : 'Publicación actualizada y archivos viejos limpiados.',
+        )
       } else {
         const { error: insertError } = await supabase.from('posts').insert(payload)
 
@@ -186,13 +247,16 @@ export function AdminPosts() {
       resetForm()
       await fetchPosts()
     } catch (err) {
+      if (uploadedPaths.length > 0) {
+        await supabase.storage.from(STORAGE_BUCKET).remove(uploadedPaths)
+      }
       setError(err.message || 'No se pudo guardar la publicación.')
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleDelete(postId) {
+  async function handleDelete(post) {
     const confirmed = window.confirm('¿Eliminar esta publicación?')
     if (!confirmed) return
 
@@ -202,19 +266,25 @@ export function AdminPosts() {
     const { error: deleteError } = await supabase
       .from('posts')
       .delete()
-      .eq('id', postId)
+      .eq('id', post.id)
 
     if (deleteError) {
       setError('No se pudo eliminar la publicación.')
       return
     }
 
-    if (editingId === postId) {
+    const { error: cleanupError } = await removeStorageFiles(post.media)
+
+    if (editingId === post.id) {
       resetForm()
     }
 
-    setPosts((prev) => prev.filter((p) => p.id !== postId))
-    setSuccess('Publicación eliminada.')
+    setPosts((prev) => prev.filter((p) => p.id !== post.id))
+    setSuccess(
+      cleanupError
+        ? 'Publicación eliminada (quedó algún archivo pendiente en Storage).'
+        : 'Publicación y archivos eliminados.',
+    )
   }
 
   return (
@@ -455,7 +525,7 @@ export function AdminPosts() {
 
                     <button
                       type="button"
-                      onClick={() => handleDelete(post.id)}
+                      onClick={() => handleDelete(post)}
                       aria-label={`Eliminar ${post.title}`}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-red-200 text-red-600 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
                     >
