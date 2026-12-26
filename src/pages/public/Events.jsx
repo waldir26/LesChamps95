@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Award,
@@ -169,7 +169,7 @@ function EventGalleryCarousel({ urls, title, onOpenLightbox }) {
         </span>
       </div>
 
-      <div className="relative overflow-hidden rounded-xl bg-neutral-950">
+      <div className="relative overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-900">
         <button
           type="button"
           onClick={() => onOpenLightbox(safeIndex)}
@@ -179,7 +179,7 @@ function EventGalleryCarousel({ urls, title, onOpenLightbox }) {
           <img
             src={urls[safeIndex]}
             alt={`${title} — foto ${safeIndex + 1}`}
-            className="aspect-[16/10] w-full object-cover transition duration-300 hover:scale-[1.02]"
+            className="aspect-[16/10] w-full object-contain transition duration-300 hover:scale-[1.02]"
           />
         </button>
 
@@ -226,14 +226,193 @@ function EventGalleryCarousel({ urls, title, onOpenLightbox }) {
   )
 }
 
+function EventCard({ ev, isPast, whatsappNumber, onSelect }) {
+  const cardRef = useRef(null)
+  const [shineKey, setShineKey] = useState(0)
+  const [isActiveInView, setIsActiveInView] = useState(false)
+
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setIsActiveInView(true)
+            setShineKey((k) => k + 1)
+          } else {
+            setIsActiveInView(false)
+          }
+        })
+      },
+      { threshold: 0.55 }
+    )
+
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const dateStr = getEventDate(ev)
+  const timeLabel = ev.time_label || ev.event_time || ''
+  const guestPhotos = normalizeGuestItems(ev.guest_images)
+  const galleryPhotos = normalizeGalleryUrls(ev.gallery_urls)
+  const openerArtist = (ev.opener_artist || '').trim()
+  const formatLabel =
+    ev.opener_format === 'individual'
+      ? ev.opener_member
+        ? `Individual · ${ev.opener_member}`
+        : 'Individual'
+      : 'Colectivo'
+  const scopeLabel = normalizeScopeLabel(ev.opener_scope)
+  const ticket = getTicketHref(ev, whatsappNumber)
+
+  return (
+    <button
+      ref={cardRef}
+      type="button"
+      onClick={() => onSelect(ev)}
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-left transition-all duration-300 hover:-translate-y-1 hover:border-neutral-400 active:scale-[0.97] dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-600 ${
+        isActiveInView ? '-translate-y-1 border-neutral-300 sm:translate-y-0' : ''
+      }`}
+    >
+      {isActiveInView && (
+        <span
+          key={shineKey}
+          aria-hidden="true"
+          className="lc-shine-sweep pointer-events-none absolute inset-y-0 left-0 z-30 w-2/3 bg-gradient-to-r from-transparent via-white/55 to-transparent sm:hidden"
+        />
+      )}
+
+      {/* Flyer completo pegado al borde sin hueco superior */}
+      <div className="relative w-full overflow-hidden bg-white dark:bg-neutral-900">
+        {ev.flyer_url ? (
+          <img
+            src={ev.flyer_url}
+            alt={ev.title}
+            className={`block h-auto w-full object-contain object-top transition-transform duration-500 ease-out group-hover:scale-[1.03] ${
+              isActiveInView ? 'scale-[1.02] sm:scale-100' : ''
+            }`}
+          />
+        ) : (
+          <div className="flex h-64 w-full items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
+            <Calendar className="h-10 w-10" />
+          </div>
+        )}
+
+        {ev.is_featured && (
+          <div className="absolute top-3 left-3 z-20">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-950 shadow-sm">
+              <Star className="h-3 w-3 fill-current" />
+              Destacado
+            </span>
+          </div>
+        )}
+
+        {(guestPhotos.length > 0 || galleryPhotos.length > 0) && (
+          <div className="absolute right-3 bottom-3 z-20 flex items-center gap-1.5">
+            {galleryPhotos.length > 0 && (
+              <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                <GalleryHorizontalEnd className="h-3 w-3 text-indigo-300" />
+                {galleryPhotos.length}
+              </span>
+            )}
+            {guestPhotos.length > 0 && (
+              <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                <Images className="h-3 w-3" />
+                {guestPhotos.length}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="font-display text-lg font-bold tracking-tight text-neutral-950 dark:text-white">
+          {ev.title}
+        </h3>
+
+        {openerArtist && (
+          <div className="mt-1.5 space-y-1">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+              <Mic2 className="h-3.5 w-3.5 shrink-0" />
+              Apertura para {openerArtist}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                {formatLabel}
+              </span>
+              {scopeLabel && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                  {scopeLabel}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <p className="font-mono-num mt-1.5 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+          <Calendar className="h-3.5 w-3.5 shrink-0" />
+          {formatEventDate(dateStr)}
+        </p>
+
+        {!isPast && timeLabel && (
+          <p className="font-mono-num mt-1 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+            {timeLabel}
+          </p>
+        )}
+
+        {ev.location && (
+          <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            {ev.location}
+          </p>
+        )}
+
+        {ev.description && (
+          <p className="mt-2.5 line-clamp-2 text-xs text-neutral-600 dark:text-neutral-400">
+            {ev.description}
+          </p>
+        )}
+
+        <div className="mt-auto flex items-center justify-between border-t border-neutral-100 pt-3 dark:border-neutral-800">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-950 dark:text-white">
+            Ver más información
+            <ArrowRight
+              className={`h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1 ${
+                isActiveInView ? 'translate-x-1.5 sm:translate-x-0' : ''
+              }`}
+            />
+          </span>
+
+          {!isPast && ticket.href ? (
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              Entradas
+            </span>
+          ) : galleryPhotos.length > 0 ? (
+            <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+              Galería ({galleryPhotos.length})
+            </span>
+          ) : (
+            guestPhotos.length > 0 && (
+              <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+                +{guestPhotos.length} {guestPhotos.length === 1 ? 'invitado' : 'invitados'}
+              </span>
+            )
+          )}
+        </div>
+      </div>
+    </button>
+  )
+}
+
 export function Events() {
   const [events, setEvents] = useState([])
   const [whatsappNumber, setWhatsappNumber] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
-  const [onlyFeatured, setOnlyFeatured] = useState(false)
-  const [onlyMilestones, setOnlyMilestones] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [lightbox, setLightbox] = useState(null)
 
@@ -312,12 +491,9 @@ export function Events() {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
-    const filtered = events.filter((ev) => {
-      const matchesType = typeFilter === 'all' || getEventType(ev) === typeFilter
-      const matchesFeatured = !onlyFeatured || Boolean(ev.is_featured)
-      const matchesMilestone = !onlyMilestones || isMilestoneEvent(ev)
-      return matchesType && matchesFeatured && matchesMilestone
-    })
+    const filtered = events.filter(
+      (ev) => typeFilter === 'all' || getEventType(ev) === typeFilter
+    )
 
     const next = []
     const pastMilestones = []
@@ -342,166 +518,13 @@ export function Events() {
     })
 
     return { upcoming: next, milestones: pastMilestones, past: prev }
-  }, [events, typeFilter, onlyFeatured, onlyMilestones])
+  }, [events, typeFilter])
 
-  function renderCard(ev, isMilestoneCard = false) {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const evIsPast = isPastEvent(ev, today)
-    const dateStr = getEventDate(ev)
-    const eventType = getEventType(ev)
-    const timeLabel = ev.time_label || ev.event_time || ''
-    const guestPhotos = normalizeGuestItems(ev.guest_images)
-    const galleryPhotos = normalizeGalleryUrls(ev.gallery_urls)
-    const openerArtist = (ev.opener_artist || '').trim()
-    const formatLabel =
-      ev.opener_format === 'individual'
-        ? ev.opener_member
-          ? `Individual · ${ev.opener_member}`
-          : 'Individual'
-        : 'Colectivo'
-    const scopeLabel = normalizeScopeLabel(ev.opener_scope)
+  const todayForRender = new Date()
+  todayForRender.setHours(0, 0, 0, 0)
 
-    return (
-      <button
-        key={ev.id}
-        type="button"
-        onClick={() => {
-          setSelectedEvent(ev)
-          setLightbox(null)
-        }}
-        className={`group flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition dark:bg-neutral-900 ${
-          isMilestoneCard
-            ? 'border-amber-300/90 hover:border-amber-500 dark:border-amber-500/40 dark:hover:border-amber-400'
-            : 'border-neutral-200 hover:border-neutral-950 dark:border-neutral-800 dark:hover:border-white'
-        }`}
-      >
-        <div className="relative w-full overflow-hidden bg-neutral-950">
-          {ev.flyer_url ? (
-            <img
-              src={ev.flyer_url}
-              alt={ev.title}
-              className="block h-auto w-full object-contain transition duration-300 group-hover:scale-[1.01]"
-            />
-          ) : (
-            <div className="flex h-48 w-full items-center justify-center bg-neutral-100 text-neutral-400 dark:bg-neutral-800">
-              <Calendar className="h-10 w-10" />
-            </div>
-          )}
-
-          <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
-              {eventType === 'invitado' ? 'Invitado' : 'Propio'}
-            </span>
-            {ev.is_milestone && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm">
-                <Award className="h-3 w-3 text-amber-400" />
-                Hito
-              </span>
-            )}
-            {ev.is_featured && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-950">
-                <Star className="h-3 w-3 fill-current" />
-                Destacado
-              </span>
-            )}
-          </div>
-
-          {(guestPhotos.length > 0 || galleryPhotos.length > 0) && (
-            <div className="absolute right-3 bottom-3 flex items-center gap-1.5">
-              {galleryPhotos.length > 0 && (
-                <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                  <GalleryHorizontalEnd className="h-3 w-3 text-indigo-300" />
-                  {galleryPhotos.length}
-                </span>
-              )}
-              {guestPhotos.length > 0 && (
-                <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                  <Images className="h-3 w-3" />
-                  {guestPhotos.length}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-1 flex-col p-4">
-          <h3 className="font-display text-lg font-bold tracking-tight text-neutral-950 dark:text-white">
-            {ev.title}
-          </h3>
-
-          {openerArtist && (
-            <div className="mt-1.5 space-y-1">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                <Mic2 className="h-3.5 w-3.5 shrink-0" />
-                Apertura para {openerArtist}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                  {formatLabel}
-                </span>
-                {scopeLabel && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
-                    {scopeLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          <p className="font-mono-num mt-1.5 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-            <Calendar className="h-3.5 w-3.5 shrink-0" />
-            {formatEventDate(dateStr)}
-          </p>
-
-          {!evIsPast && timeLabel && (
-            <p className="font-mono-num mt-1 flex items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-              <Clock className="h-3.5 w-3.5 shrink-0" />
-              {timeLabel}
-            </p>
-          )}
-
-          {ev.location && (
-            <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              {ev.location}
-            </p>
-          )}
-
-          {ev.description && (
-            <p className="mt-2.5 line-clamp-2 text-xs text-neutral-600 dark:text-neutral-400">
-              {ev.description}
-            </p>
-          )}
-
-          <div className="mt-auto flex items-center justify-between border-t border-neutral-100 pt-3 dark:border-neutral-800">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-950 dark:text-white">
-              Ver más información
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
-            </span>
-
-            {galleryPhotos.length > 0 ? (
-              <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                Galería ({galleryPhotos.length})
-              </span>
-            ) : (
-              guestPhotos.length > 0 && (
-                <span className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
-                  +{guestPhotos.length} {guestPhotos.length === 1 ? 'invitado' : 'invitados'}
-                </span>
-              )
-            )}
-          </div>
-        </div>
-      </button>
-    )
-  }
-
-  const todayForModal = new Date()
-  todayForModal.setHours(0, 0, 0, 0)
-  const selectedIsPast = selectedEvent ? isPastEvent(selectedEvent, todayForModal) : false
+  const selectedIsPast = selectedEvent ? isPastEvent(selectedEvent, todayForRender) : false
   const selectedTime = selectedEvent?.time_label || selectedEvent?.event_time || ''
-  const selectedType = selectedEvent ? getEventType(selectedEvent) : 'propio'
   const selectedOpener = (selectedEvent?.opener_artist || '').trim()
   const selectedScope = selectedEvent ? normalizeScopeLabel(selectedEvent.opener_scope) : ''
   const activeLightboxItem =
@@ -511,6 +534,17 @@ export function Events() {
 
   return (
     <div className="space-y-8 pb-6">
+      <style>{`
+        @keyframes lcShineSweep {
+          0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+          25% { opacity: 1; }
+          100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+        }
+        .lc-shine-sweep {
+          animation: lcShineSweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
+
       <section className="space-y-4">
         <div>
           <h1 className="font-display text-3xl font-black tracking-tight text-neutral-950 sm:text-4xl dark:text-white">
@@ -539,32 +573,6 @@ export function Events() {
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setOnlyFeatured((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-              onlyFeatured
-                ? 'border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-500/50 dark:bg-amber-950/60 dark:text-amber-300'
-                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
-            }`}
-          >
-            <Star className={`h-3.5 w-3.5 ${onlyFeatured ? 'fill-current' : ''}`} />
-            Solo destacados
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setOnlyMilestones((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-              onlyMilestones
-                ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950'
-                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300'
-            }`}
-          >
-            <Award className="h-3.5 w-3.5" />
-            Aperturas / Hitos
-          </button>
         </div>
       </section>
 
@@ -592,7 +600,18 @@ export function Events() {
                 <h2 className="font-display text-xl font-black sm:text-2xl">Próximas fechas</h2>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {upcoming.map((ev) => renderCard(ev, false))}
+                {upcoming.map((ev) => (
+                  <EventCard
+                    key={ev.id}
+                    ev={ev}
+                    isPast={false}
+                    whatsappNumber={whatsappNumber}
+                    onSelect={(item) => {
+                      setSelectedEvent(item)
+                      setLightbox(null)
+                    }}
+                  />
+                ))}
               </div>
             </section>
           )}
@@ -611,7 +630,18 @@ export function Events() {
                 </span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {milestones.map((ev) => renderCard(ev, true))}
+                {milestones.map((ev) => (
+                  <EventCard
+                    key={ev.id}
+                    ev={ev}
+                    isPast={isPastEvent(ev, todayForRender)}
+                    whatsappNumber={whatsappNumber}
+                    onSelect={(item) => {
+                      setSelectedEvent(item)
+                      setLightbox(null)
+                    }}
+                  />
+                ))}
               </div>
             </section>
           )}
@@ -623,7 +653,18 @@ export function Events() {
                 <h2 className="font-display text-xl font-black sm:text-2xl">Trayectoria</h2>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {past.map((ev) => renderCard(ev, false))}
+                {past.map((ev) => (
+                  <EventCard
+                    key={ev.id}
+                    ev={ev}
+                    isPast
+                    whatsappNumber={whatsappNumber}
+                    onSelect={(item) => {
+                      setSelectedEvent(item)
+                      setLightbox(null)
+                    }}
+                  />
+                ))}
               </div>
             </section>
           )}
@@ -651,15 +692,6 @@ export function Events() {
             )}
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                {selectedType === 'invitado' ? 'Invitado' : 'Propio'}
-              </span>
-              {selectedEvent.is_milestone && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-950 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white dark:bg-white dark:text-neutral-950">
-                  <Award className="h-3 w-3" />
-                  Hito
-                </span>
-              )}
               {selectedEvent.is_featured && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                   <Star className="h-3 w-3 fill-current" />
@@ -776,7 +808,7 @@ export function Events() {
                       onClick={() => setLightbox({ source: 'guests', index: idx })}
                       className="group overflow-hidden rounded-xl border border-neutral-200 bg-white text-left transition hover:border-neutral-950 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-white"
                     >
-                      <div className="overflow-hidden bg-neutral-950">
+                      <div className="overflow-hidden bg-neutral-100 dark:bg-neutral-900">
                         <img
                           src={guest.url}
                           alt={guest.name}
