@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   ShoppingBag,
   Tag,
@@ -8,9 +8,16 @@ import {
   Maximize2,
   X,
   Images,
+  Disc3,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
+
+const CdJewelCase3D = lazy(() =>
+  import('../../components/merch/CdJewelCase3D').then((m) => ({
+    default: m.CdJewelCase3D,
+  }))
+)
 
 const PAGE_SIZE = 8
 
@@ -107,6 +114,7 @@ export function Merch() {
   const [selectedItem, setSelectedItem] = useState(null)
   const [selectedSize, setSelectedSize] = useState('')
   const [activeImageIndex, setActiveImageIndex] = useState(0)
+  const [viewMode, setViewMode] = useState('gallery') // 'gallery' | '3d'
   const [lightboxOpen, setLightboxOpen] = useState(false)
 
   useEffect(() => {
@@ -212,11 +220,13 @@ export function Merch() {
     setSelectedItem(item)
     setSelectedSize(sizes[0] || '')
     setActiveImageIndex(0)
+    setViewMode('gallery')
     setLightboxOpen(false)
   }
 
   function closeProductModal() {
     setLightboxOpen(false)
+    setViewMode('gallery')
     setSelectedItem(null)
     setActiveImageIndex(0)
   }
@@ -235,6 +245,7 @@ export function Merch() {
   const modalUsesDimensions = selectedItem
     ? isDimensionsVariant(selectedItem.category, modalSizes)
     : false
+  const hasCd3D = Boolean(selectedItem?.cd_3d_enabled)
   const safeImageIndex =
     modalImages.length > 0 ? Math.min(activeImageIndex, modalImages.length - 1) : 0
   const currentImageUrl = modalImages[safeImageIndex] || ''
@@ -332,24 +343,33 @@ export function Merch() {
                       </div>
                     )}
 
-                    <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                          available
-                            ? 'bg-emerald-500/95 text-white'
-                            : 'bg-neutral-950/85 text-neutral-200'
-                        }`}
-                      >
-                        {available ? 'Disponible' : 'Agotado'}
-                      </span>
+                    <span
+                      className={`absolute top-2.5 right-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                        available
+                          ? 'bg-emerald-500/95 text-white'
+                          : 'bg-neutral-950/85 text-neutral-200'
+                      }`}
+                    >
+                      {available ? 'Disponible' : 'Agotado'}
+                    </span>
 
-                      {galleryCount > 1 && (
-                        <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                          <Images className="h-2.5 w-2.5" />
-                          {galleryCount}
-                        </span>
-                      )}
-                    </div>
+                    {(item.cd_3d_enabled || galleryCount > 1) && (
+                      <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
+                        {item.cd_3d_enabled && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[10px] font-bold text-neutral-950 backdrop-blur-sm">
+                            <Disc3 className="h-2.5 w-2.5" />
+                            3D
+                          </span>
+                        )}
+
+                        {galleryCount > 1 && (
+                          <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                            <Images className="h-2.5 w-2.5" />
+                            {galleryCount}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between p-3.5">
@@ -421,7 +441,7 @@ export function Merch() {
         </div>
       )}
 
-      {/* Modal de detalle + galería sin bordes laterales + compra por WhatsApp */}
+      {/* Modal de detalle + visor 3D opcional + galería + compra por WhatsApp */}
       <Modal
         isOpen={Boolean(selectedItem)}
         onClose={closeProductModal}
@@ -429,7 +449,55 @@ export function Merch() {
       >
         {selectedItem && (
           <div className="space-y-4">
-            {currentImageUrl ? (
+            {hasCd3D && (
+              <div className="inline-flex rounded-xl border border-neutral-200 bg-neutral-50 p-1 dark:border-neutral-800 dark:bg-neutral-950">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('gallery')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    viewMode === 'gallery'
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-neutral-950'
+                      : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white'
+                  }`}
+                >
+                  <Images className="h-3.5 w-3.5" />
+                  Galería
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxOpen(false)
+                    setViewMode('3d')
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    viewMode === '3d'
+                      ? 'bg-amber-400 text-neutral-950'
+                      : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white'
+                  }`}
+                >
+                  <Disc3 className="h-3.5 w-3.5" />
+                  Vista 3D
+                </button>
+              </div>
+            )}
+
+            {hasCd3D && viewMode === '3d' ? (
+              <Suspense
+                fallback={
+                  <div className="flex h-72 items-center justify-center rounded-2xl border border-neutral-800 bg-neutral-950 text-xs font-semibold text-neutral-400">
+                    Cargando estuche 3D...
+                  </div>
+                }
+              >
+                <CdJewelCase3D
+                  coverUrl={selectedItem.cd_cover_url || selectedItem.image_url}
+                  backUrl={selectedItem.cd_back_url}
+                  discUrl={selectedItem.cd_disc_url}
+                  trayUrl={selectedItem.cd_tray_url}
+                  title={selectedItem.name}
+                />
+              </Suspense>
+            ) : currentImageUrl ? (
               <div className="space-y-2.5">
                 <div className="group relative -mx-4 aspect-square max-h-96 w-[calc(100%+2rem)] overflow-hidden bg-neutral-100 sm:-mx-6 sm:w-[calc(100%+3rem)] dark:bg-neutral-950">
                   <button

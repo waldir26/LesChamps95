@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Pencil, Trash2, ShoppingBag, Tag, Images } from 'lucide-react'
+import { Plus, Pencil, Trash2, ShoppingBag, Tag, Images, Disc3 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Modal } from '../../components/common/Modal'
 import { ImageUploadField } from '../../components/admin/ImageUploadField'
@@ -14,6 +14,11 @@ const EMPTY_FORM = {
   image_url: '',
   images: [],
   in_stock: true,
+  cd_3d_enabled: false,
+  cd_cover_url: '',
+  cd_back_url: '',
+  cd_disc_url: '',
+  cd_tray_url: '',
 }
 
 function getProductImages(item) {
@@ -175,6 +180,11 @@ export function AdminMerch() {
       image_url: cover,
       images: extraImages,
       in_stock: item.in_stock !== false,
+      cd_3d_enabled: Boolean(item.cd_3d_enabled),
+      cd_cover_url: item.cd_cover_url || cover || '',
+      cd_back_url: item.cd_back_url || '',
+      cd_disc_url: item.cd_disc_url || '',
+      cd_tray_url: item.cd_tray_url || '',
     })
     setIsFormOpen(true)
   }
@@ -223,6 +233,8 @@ export function AdminMerch() {
     const parsedPrice = form.price !== '' ? Number(form.price) : null
     const finalSizes = form.variant_mode === 'none' ? null : serializeSizes(form.sizes)
 
+    const cdEnabled = form.variant_mode === 'none' && Boolean(form.cd_3d_enabled)
+
     const payload = {
       name: form.name.trim(),
       category: cleanCategory,
@@ -232,6 +244,11 @@ export function AdminMerch() {
       image_url: galleryUrls[0] || null,
       images: galleryUrls.length > 0 ? galleryUrls : [],
       in_stock: Boolean(form.in_stock),
+      cd_3d_enabled: cdEnabled,
+      cd_cover_url: (form.cd_cover_url || '').trim() || galleryUrls[0] || null,
+      cd_back_url: (form.cd_back_url || '').trim() || null,
+      cd_disc_url: (form.cd_disc_url || '').trim() || null,
+      cd_tray_url: (form.cd_tray_url || '').trim() || null,
     }
 
     const { error: saveError } = editingId
@@ -334,12 +351,20 @@ export function AdminMerch() {
                       </div>
                     )}
 
-                    {gallery.length > 1 && (
-                      <span className="font-mono-num absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-neutral-950/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                        <Images className="h-3 w-3" />
-                        {gallery.length}
-                      </span>
-                    )}
+                    <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+                      {item.cd_3d_enabled && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/95 px-2 py-0.5 text-[10px] font-bold text-neutral-950">
+                          <Disc3 className="h-3 w-3" />
+                          3D
+                        </span>
+                      )}
+                      {gallery.length > 1 && (
+                        <span className="font-mono-num inline-flex items-center gap-1 rounded-full bg-neutral-950/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                          <Images className="h-3 w-3" />
+                          {gallery.length}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="px-4">
@@ -473,6 +498,7 @@ export function AdminMerch() {
                   ...prev,
                   variant_mode: nextMode,
                   sizes: nextMode === 'none' ? '' : prev.sizes,
+                  cd_3d_enabled: nextMode === 'none' ? prev.cd_3d_enabled : false,
                 }))
               }}
               className="w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2 text-sm outline-none focus:border-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-white"
@@ -521,7 +547,13 @@ export function AdminMerch() {
             label="Imagen principal (portada)"
             folder="merch"
             value={form.image_url}
-            onChange={(url) => setForm({ ...form, image_url: url })}
+            onChange={(url) =>
+              setForm((prev) => ({
+                ...prev,
+                image_url: url,
+                cd_cover_url: prev.cd_cover_url || url,
+              }))
+            }
           />
 
           <ImageUploadField
@@ -531,6 +563,75 @@ export function AdminMerch() {
             values={form.images}
             onChangeMultiple={(imgs) => setForm({ ...form, images: imgs })}
           />
+
+          {form.variant_mode === 'none' && (
+            <div className="space-y-3 rounded-2xl border border-amber-300/80 bg-amber-50/50 p-3.5 dark:border-amber-500/40 dark:bg-amber-950/20">
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={form.cd_3d_enabled}
+                  onChange={(e) => setForm({ ...form, cd_3d_enabled: e.target.checked })}
+                  className="h-4 w-4 rounded accent-neutral-950 dark:accent-amber-400"
+                />
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-900 dark:text-amber-200">
+                  <Disc3 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  Activar vista 3D del CD / estuche
+                </span>
+              </label>
+
+              {form.cd_3d_enabled && (
+                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <ImageUploadField
+                      label="Portada (Frente)"
+                      folder="merch/cd"
+                      value={form.cd_cover_url}
+                      onChange={(url) => setForm({ ...form, cd_cover_url: url })}
+                    />
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Exterior del folleto
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <ImageUploadField
+                      label="Contraportada"
+                      folder="merch/cd"
+                      value={form.cd_back_url}
+                      onChange={(url) => setForm({ ...form, cd_back_url: url })}
+                    />
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Interior izquierdo al abrir
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <ImageUploadField
+                      label="Disco CD"
+                      folder="merch/cd"
+                      value={form.cd_disc_url}
+                      onChange={(url) => setForm({ ...form, cd_disc_url: url })}
+                    />
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Etiqueta circular del disco
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <ImageUploadField
+                      label="Portada Trasera"
+                      folder="merch/cd"
+                      value={form.cd_tray_url}
+                      onChange={(url) => setForm({ ...form, cd_tray_url: url })}
+                    />
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Lista de canciones (atrás)
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-200 px-3.5 py-2.5 dark:border-neutral-800">
             <input
