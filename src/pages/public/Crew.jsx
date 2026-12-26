@@ -109,102 +109,57 @@ function getSpotifyEmbedUrl(rawUrl) {
 }
 
 function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
-  const [fx, setFx] = useState({ x: 50, y: 50, pressed: false })
-
-  function updateSpot(clientX, clientY, el, pressed = true) {
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const x = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100))
-    const y = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100))
-    setFx({ x: Math.round(x), y: Math.round(y), pressed })
-  }
-
-  function handleTouchMove(e) {
-    const touch = e.touches?.[0]
-    if (!touch) return
-    updateSpot(touch.clientX, touch.clientY, e.currentTarget, true)
-  }
-
-  function handlePointerMove(e) {
-    if (e.pointerType === 'touch') return
-    updateSpot(e.clientX, e.clientY, e.currentTarget, true)
-  }
-
-  function clearFx() {
-    setFx((prev) => ({ ...prev, pressed: false }))
-  }
-
   return (
-    <article
-      onPointerDown={(e) => updateSpot(e.clientX, e.clientY, e.currentTarget, true)}
-      onPointerMove={handlePointerMove}
-      onPointerUp={clearFx}
-      onPointerCancel={clearFx}
-      onPointerLeave={clearFx}
-      onTouchStart={(e) => {
-        const touch = e.touches?.[0]
-        if (touch) updateSpot(touch.clientX, touch.clientY, e.currentTarget, true)
-      }}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={clearFx}
-      onTouchCancel={clearFx}
-      style={{
-        transform: fx.pressed ? 'translateY(-4px) scale(1.01)' : undefined,
-      }}
-      className={`group relative flex h-44 min-w-0 items-center overflow-visible rounded-3xl border bg-neutral-800/95 pr-4 pl-36 text-white transition-all duration-200 ease-out sm:h-48 sm:pl-44 ${
-        fx.pressed
-          ? 'border-amber-400 shadow-[0_18px_40px_rgba(251,191,36,0.28)]'
-          : 'border-neutral-700/80 shadow-md hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-xl'
-      }`}
-    >
+    <article className="relative flex h-44 min-w-0 items-center overflow-visible rounded-3xl border border-white/10 bg-gradient-to-br from-neutral-950 via-neutral-900 to-zinc-900 pr-4 pl-36 text-white shadow-[0_14px_30px_rgba(0,0,0,0.45)] transition-transform duration-150 active:scale-[0.99] sm:h-48 sm:pl-44">
       <style>{`
-        @keyframes crewSweep {
-          0%, 100% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
-          45% { opacity: 0.25; }
-          70% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+        @keyframes crewReflectionShift {
+          0% {
+            background-position: 0% 20%, 100% 80%;
+          }
+          50% {
+            background-position: 100% 75%, 0% 25%;
+          }
+          100% {
+            background-position: 0% 20%, 100% 80%;
+          }
         }
       `}</style>
 
-      {/* Fondo de resplandor táctil recortado al borde de la card */}
+      {/* Reflejo continuo sin huecos ni bordes (animado por background-position) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
-      >
-        <div
-          className="h-full w-1/2 bg-gradient-to-r from-transparent via-amber-300/30 to-transparent"
-          style={{ animation: 'crewSweep 4.5s ease-in-out infinite' }}
-        />
-        <div
-          className={`absolute inset-0 transition-opacity duration-200 ${
-            fx.pressed ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-          }`}
-          style={{
-            background: `radial-gradient(260px circle at ${fx.x}% ${fx.y}%, rgba(251, 191, 36, 0.32), transparent 65%)`,
-          }}
-        />
-      </div>
+        className="pointer-events-none absolute inset-0 rounded-3xl"
+        style={{
+          backgroundImage: [
+            'radial-gradient(360px circle at var(--gx, 25%) var(--gy, 25%), rgba(125, 211, 252, 0.24), transparent 62%)',
+            'linear-gradient(125deg, transparent 28%, rgba(186, 230, 253, 0.11) 46%, rgba(167, 139, 250, 0.08) 54%, transparent 72%)',
+          ].join(', '),
+          backgroundSize: '180% 180%, 240% 240%',
+          animation: 'crewReflectionShift 10s ease-in-out infinite',
+        }}
+      />
 
-      {/* Marco uniforme: anclado abajo y sobresaliendo lo justo por arriba */}
+      {/* Marco uniforme: anclado abajo y sobresaliendo arriba por defecto */}
       <button
         type="button"
         onClick={() => onSelect(member)}
-        className="pointer-events-auto absolute bottom-0 left-2 z-10 h-[116%] w-32 overflow-visible focus:outline-none sm:left-3 sm:h-[120%] sm:w-40"
+        className="pointer-events-auto absolute bottom-0 left-2 z-10 h-[138%] w-32 overflow-visible focus:outline-none sm:left-3 sm:h-[144%] sm:w-40"
         aria-label={`Ver perfil de ${member.name}`}
       >
         {member.photo_url ? (
           <>
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-3 bottom-0 h-14 rounded-full bg-amber-400/20 blur-2xl transition duration-300 group-hover:bg-amber-400/35"
+              className="pointer-events-none absolute inset-x-3 bottom-0 h-14 rounded-full bg-sky-400/15 blur-2xl"
             />
             <img
               src={member.photo_url}
               alt={member.name}
-              className="h-full w-full origin-bottom object-contain object-bottom drop-shadow-[0_12px_16px_rgba(0,0,0,0.65)] transition duration-300 group-hover:scale-[1.04]"
+              className="h-full w-full origin-bottom scale-[1.12] object-contain object-bottom drop-shadow-[0_14px_20px_rgba(0,0,0,0.8)]"
             />
           </>
         ) : (
-          <div className="flex h-full w-full items-center justify-center rounded-2xl bg-neutral-700 text-neutral-400">
+          <div className="flex h-full w-full items-center justify-center rounded-2xl bg-neutral-800 text-neutral-400">
             <Users className="h-9 w-9" />
           </div>
         )}
@@ -219,16 +174,16 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
         >
           <div className="flex flex-wrap items-center gap-1.5">
             {member.role && (
-              <span className="rounded-full bg-neutral-900/70 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-neutral-200">
+              <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-neutral-200">
                 {member.role}
               </span>
             )}
             {hasTrack && (
               <span
                 title={member.featured_track_title || 'Tema destacado'}
-                className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300"
+                className="inline-flex items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/15 px-2 py-0.5 text-[10px] font-bold text-sky-200"
               >
-                <Disc3 className="h-3 w-3 animate-spin [animation-duration:6s]" />
+                <Disc3 className="h-3 w-3" />
                 Track
               </span>
             )}
@@ -253,7 +208,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Instagram de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E1306C]/70 bg-neutral-950/55 text-[#ff5c93] transition active:scale-90 hover:bg-[#E1306C]/20"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E1306C]/70 bg-black/45 text-[#ff5c93] transition active:scale-90"
               >
                 <InstagramOutlineIcon className="h-4 w-4" />
               </a>
@@ -264,7 +219,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Spotify de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1DB954]/70 bg-neutral-950/55 text-[#1ed760] transition active:scale-90 hover:bg-[#1DB954]/20"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1DB954]/70 bg-black/45 text-[#1ed760] transition active:scale-90"
               >
                 <SpotifyOutlineIcon className="h-4 w-4" />
               </a>
@@ -275,7 +230,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`YouTube de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#FF0000]/70 bg-neutral-950/55 text-[#ff5252] transition active:scale-90 hover:bg-[#FF0000]/20"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#FF0000]/70 bg-black/45 text-[#ff5252] transition active:scale-90"
               >
                 <YoutubeOutlineIcon className="h-4 w-4" />
               </a>
@@ -286,7 +241,7 @@ function CrewCard({ member, onSelect, ig, sp, yt, fb, hasTrack }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={`Facebook de ${member.name}`}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1877F2]/70 bg-neutral-950/55 text-[#4ea2ff] transition active:scale-90 hover:bg-[#1877F2]/20"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#1877F2]/70 bg-black/45 text-[#4ea2ff] transition active:scale-90"
               >
                 <FacebookOutlineIcon className="h-4 w-4" />
               </a>
@@ -376,7 +331,7 @@ export function Crew() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-x-8 gap-y-12 overflow-visible pt-12 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-y-12 overflow-visible pt-14 md:grid-cols-2 md:gap-x-8 md:gap-y-16 md:pt-16 lg:grid-cols-3">
           {members.map((member) => {
             const ig = normalizeUrl(member.instagram, 'instagram')
             const sp = normalizeUrl(member.spotify_url || member.spotify, 'spotify')
