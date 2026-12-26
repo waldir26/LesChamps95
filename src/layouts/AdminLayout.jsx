@@ -5,6 +5,7 @@ import {
   Calendar,
   Disc3,
   ShoppingBag,
+  MessageSquare,
   Settings,
   LogOut,
   ExternalLink,
@@ -18,6 +19,7 @@ const ADMIN_LINKS = [
   { to: '/lc95-panel/eventos', label: 'Eventos', icon: Calendar },
   { to: '/lc95-panel/musica', label: 'Música', icon: Disc3 },
   { to: '/lc95-panel/merch', label: 'Merch', icon: ShoppingBag },
+  { to: '/lc95-panel/publicaciones', label: 'Publicaciones', icon: MessageSquare },
   { to: '/lc95-panel/configuracion', label: 'Ajustes', icon: Settings },
 ]
 

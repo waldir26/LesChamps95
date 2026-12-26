@@ -13,6 +13,7 @@ import { AdminCrew } from './pages/admin/AdminCrew'
 import { AdminEvents } from './pages/admin/AdminEvents'
 import { AdminMerch } from './pages/admin/AdminMerch'
 import { AdminMusic } from './pages/admin/AdminMusic'
+import { AdminPosts } from './pages/admin/AdminPosts'
 import { AdminSettings } from './pages/admin/AdminSettings'
 
 export default function App() {
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="eventos" element={<AdminEvents />} />
           <Route path="merch" element={<AdminMerch />} />
           <Route path="musica" element={<AdminMusic />} />
+          <Route path="publicaciones" element={<AdminPosts />} />
           <Route path="configuracion" element={<AdminSettings />} />
         </Route>
 

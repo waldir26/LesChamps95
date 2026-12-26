@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { PostsFeed } from '../../components/home/PostsFeed'
 
 const DEFAULT_HERO_IMAGE = '/logo-leschamps95.jpg'
 
@@ -93,6 +94,8 @@ export function Home() {
         <img
           src={heroImage}
           alt={`${crewName} — colectivo de hip-hop / rap de El Salvador`}
+          decoding="async"
+          fetchPriority="high"
           className="h-[420px] w-full object-cover object-center sm:h-[500px]"
         />
         <div
@@ -184,6 +187,8 @@ export function Home() {
                       <img
                         src={ev.flyer_url}
                         alt={ev.title}
+                        loading="lazy"
+                        decoding="async"
                         className="block h-auto w-full object-contain"
                       />
                     </div>
@@ -248,6 +253,8 @@ export function Home() {
                 <img
                   src={item.image_url}
                   alt={item.name}
+                  loading="lazy"
+                  decoding="async"
                   className="aspect-square w-full object-cover transition group-hover:scale-[1.02]"
                 />
               ) : (
@@ -295,6 +302,8 @@ export function Home() {
                 <img
                   src={member.photo_url}
                   alt={member.name}
+                  loading="lazy"
+                  decoding="async"
                   className="h-16 w-16 rounded-full object-cover"
                 />
               ) : (
@@ -312,6 +321,9 @@ export function Home() {
           ))}
         </div>
       </section>
+
+      {/* Publicaciones (al final, estilo IG) */}
+      <PostsFeed />
     </div>
   )
 }
